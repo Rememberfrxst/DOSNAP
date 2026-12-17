@@ -53,7 +53,7 @@ nav svg {
   inset: 0;
   overflow: auto;
   touch-action: pan-y;
-  background: linear-gradient(110deg, #090b1cf7, #15192eed);
+  background: #0d121bf7;
   padding: 4vh var(--pad);
   -webkit-overflow-scrolling: touch;
 }
@@ -129,7 +129,7 @@ nav svg {
 }
 .events .selected,
 .events button:hover {
-  background: linear-gradient(145deg, #e2ff49, #a2cf14);
+  background: var(--acid);
   color: #101327;
 }
 .events strong {
@@ -710,7 +710,7 @@ body.manual #touch [data-key='gas'] {
     grid-template-areas: 'drift boost' 'brake gas';
     justify-items: center;
     align-items: center;
-    gap: 6px 12px;
+    gap: 8px;
   }
   [data-key='gas'] {
     grid-area: gas;
@@ -754,15 +754,49 @@ body.manual #touch [data-key='gas'] {
   gap: 8px;
   min-height: 52px;
 }
-.steerModes strong,
+.steerModes {
+  border-radius: 12px;
+  padding: 4px;
+  background: #1b222e;
+  border: 1px solid #ffffff16;
+  gap: 4px;
+}
+.steerModes button {
+  flex: 1;
+  min-height: 46px;
+  font-size: clamp(13px, 1.75vw, 18px);
+  background: transparent;
+  color: #bec5d5;
+}
+.steerModes svg {
+  width: 27px;
+  height: 27px;
+  stroke-linecap: round;
+  stroke-width: 2.3;
+}
+[data-panel='Settings'] .sheet {
+  max-width: 800px;
+}
+[data-panel='Settings'] .options {
+  max-width: none;
+}
+[data-panel='Settings'] .tabs {
+  gap: 0;
+}
+[data-panel='Settings'] .tabs button {
+  flex: 1;
+}
+[data-panel='Settings'] .heading h2 {
+  color: #fafafa;
+}
 .calibrate div {
   margin-right: auto;
 }
 .steerModes button,
 .calibrate button {
   min-height: 40px;
-  background: #262e4b;
-  color: white;
+  background: transparent;
+  color: #dce2ec;
   border-radius: 7px;
   padding: 0 14px;
   gap: 7px;
@@ -811,8 +845,30 @@ body.manual #touch [data-key='gas'] {
   left: auto;
   right: var(--pad);
 }
-.tilting #touch .steering button:not(.active) {
-  opacity: 0.58;
+.tilting:not(.editing) #touch .steering {
+  visibility: hidden;
+}
+.tilting.tiltMode #recenter {
+  bottom: var(--bottom, 5%);
+  min-height: 60px;
+}
+#recenter {
+  touch-action: manipulation;
+}
+#notice.ko {
+  color: #ffd681;
+  letter-spacing: 0.045em;
+  animation: koIn 0.22s ease-out;
+}
+@keyframes koIn {
+  from {
+    transform: translate(-50%, -50%) scale(1.3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #notice.ko {
+    animation: none;
+  }
 }
 #costars {
   margin-left: 1.5vw;
@@ -835,14 +891,13 @@ body.manual #touch [data-key='gas'] {
   font-size: clamp(11px, 1.6vh, 16px);
 }
 #start {
-  box-shadow: 0 5px 22px #a3ff3119;
-  border-left: 4px solid white;
+  box-shadow: 0 4px 16px #0003;
   padding-left: 1.05em;
 }
 nav {
   padding: 0 1.6vw;
   border: 1px solid #ffffff26;
-  background: linear-gradient(110deg, #0d1029ea, #141c35b0);
+  background: #0b101dd1;
   border-radius: 11px;
   box-shadow: 0 5px 16px #09091e38;
 }
@@ -860,42 +915,78 @@ nav svg {
   padding: 0.4em 0.52em;
   background: linear-gradient(90deg, #10122b24, #13172be3);
 }
-#touch .pedals button {
-  border-radius: 30%;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  box-shadow:
-    inset 0 2px 1px #fff3,
-    inset 0 -4px 2px #04061b55,
-    0 4px 12px #0004;
-}
+#touch .pedals button,
 #touch .steering button {
-  border-radius: 34%;
+  border-radius: 18px;
+  border: 1px solid #ffffff59;
+  letter-spacing: 0.04em;
+  background: #0a101ecc;
+  box-shadow: 0 4px 10px #080b1840;
 }
 #touch .steering svg {
-  stroke-width: 3.3;
-  stroke-linecap: round;
+  width: 46%;
+  height: 46%;
+  stroke-width: 3.7;
 }
 #touch button svg {
+  stroke-linecap: round;
   stroke-linejoin: round;
 }
-#touch button[data-key='gas']:not(.active) {
-  background: linear-gradient(150deg, #354526e0, #111a24eb);
-  border: 2px solid var(--acid);
+#touch .pedals button[data-key='gas'] {
+  color: var(--acid);
+  border-color: var(--acid);
 }
-#touch button[data-key='brake']:not(.active) {
-  color: #ffb6ae;
-  border-color: #ff8d83;
-  background: linear-gradient(150deg, #562c39cd, #1b1426de);
+#touch .pedals button[data-key='brake'] {
+  color: #ffb6ab;
 }
-#touch button[data-key='brake'].active {
-  background: #ff847a;
+#touch .pedals button[data-key='boost'] {
+  color: #8aeeff;
 }
-#touch button.active {
-  transform: scale(0.94);
-  box-shadow:
-    inset 0 4px 9px #0003,
-    0 0 22px #c6fd5454;
+#touch .pedals button[data-key='boost'] svg {
+  fill: currentColor;
+  stroke: none;
+}
+#touch .steering button.active,
+#touch .pedals button.active {
+  transform: scale(0.95);
+  background: var(--acid);
+  border-color: transparent;
+  color: #131721;
+}
+#touch .pedals [data-key='boost'].active {
+  background: #82efff;
+}
+#touch .pedals [data-key='brake'].active {
+  background: #ff9485;
+}
+@media (orientation: landscape) and (pointer: coarse),
+  (orientation: landscape) and (max-width: 810px) {
+  #touch .steering {
+    gap: 7px;
+  }
+  #touch .steering button:not(.moved) {
+    width: calc(var(--thumb) * 1.11 * var(--scale));
+  }
+  #touch .pedals {
+    gap: 8px;
+  }
+  #touch .pedals button[data-key='brake']:not(.moved) {
+    width: calc(var(--thumb) * var(--scale));
+    height: calc(var(--thumb) * var(--scale));
+  }
+  .manual .speed {
+    top: calc(var(--edge) + 48px);
+  }
+}
+@media (max-width: 360px) {
+  .steerModes button {
+    gap: 3px;
+    padding: 0 4px;
+  }
+  .steerModes svg {
+    width: 20px;
+    height: 20px;
+  }
 }
 .events .trace {
   width: 100%;

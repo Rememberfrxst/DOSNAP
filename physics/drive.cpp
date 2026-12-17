@@ -23,11 +23,11 @@ struct Driver {
       slip, force, integrity, crash, crashes, shield, spin, impactSide,
       impactFront, impacts, started, angle, rate, travel, coins, chain,
       lastKind, lastPickup, nearMiss, boostTime, braking, sector, cleanDistance,
-      bestClean, wall;
+      bestClean, wall, takedowns, koTimer, victim, nextItem;
 };
 struct Opponent {
   double s, x, v, base, top, contact, offset, avoid, vx, yaw, spin, stun,
-      passed, mass;
+      passed, mass, tumble, recovery;
 };
 struct Item {
   double s, x, kind, used;
@@ -40,16 +40,19 @@ struct Sample {
 };
 static Driver driver;
 static Opponent bots[4];
-static Item items[80];
+constexpr int maxItems = 112, maxSamples = 5184;
+static Item items[maxItems];
+API(itemCapacity) int itemCapacity() { return maxItems; }
+API(sampleCapacity) int sampleCapacity() { return maxSamples; }
 static Spec spec;
-static Sample road[3072];
+static Sample road[maxSamples];
 API(state) Driver *state() { return &driver; }
 API(opponents) Opponent *opponents() { return bots; }
 API(pickups) Item *pickups() { return items; }
 API(config) Spec *config() { return &spec; }
 API(samples) Sample *samples() { return road; }
 static Sample at(double s) {
-  const double u = clamp(s * .5, 0, 3070);
+  const double u = clamp(s * .5, 0, maxSamples - 2);
   int i = int(u);
   const auto &a = road[i], &b = road[i + 1];
   const double f = u - i;
@@ -152,12 +155,12 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
                   (d.shift ? .38 : 1);
   engine *= .84 + .16 * d.integrity / 100;
   const double traction =
-      (gas || d.boost) && !brake ? clamp(engine, 0, 15.1 * grip) : 0;
+      (gas || d.boost) && !brake ? clamp(engine, 0, 18.2 * grip) : 0;
   double resist = (spec.drive * .59 - .26) * fraction * fraction + .26 +
                   9.81 * start.gradient;
   resist += brake ? spec.brakes * grip : gas || d.boost ? 0 : 4.2;
-  d.accel = traction + (d.boost ? 19 : 0) - resist - (d.drift ? 4.6 : 0);
-  d.v = clamp(speed + d.accel * dt, 0, spec.top + 23);
+  d.accel = traction + (d.boost ? 23 : 0) - resist - (d.drift ? 4.6 : 0);
+  d.v = clamp(speed + d.accel * dt, 0, spec.top + 28);
   d.charge = clamp(d.charge + dt * (d.boost   ? -26
                                     : d.drift ? 17
                                     : d.v > 0 ? .8
@@ -223,18 +226,59 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
   }
   d.yaw = d.angle;
 }
+// A committed ram carries the rival off its racing line. Damaged vehicles
+// have no collision volume until they have settled and can merge safely.
+static void knockOut(Opponent &b, int index, const Contact &c) {
+  auto &d = driver;
+  const double dir = absval(b.x) > 6.2 ? -sign(b.x) : c.side;
+  b.stun = 2.10;
+  b.spin = dir;
+  b.tumble = d.boost || c.severity > 21;
+  b.vx = dir * (b.tumble ? 13 : 9);
+  b.v = d.v * (b.tumble ? 1.06 : 1.02);
+  b.passed = 1;
+  b.contact = 2.85;
+  d.v *= d.boost ? .985 : .935;
+  d.rate *= .48;
+  d.charge = clamp(d.charge + 22, 0, 100);
+  d.coins += 100;
+  d.takedowns++;
+  d.victim = index;
+  d.koTimer = 1.18;
+}
+static void spinOut(Opponent &b, double dt, double invArc) {
+  b.stun = decay(b.stun, dt);
+  b.v = decay(b.v, dt * (b.stun > 1.82 ? 9 : 68));
+  b.s = clamp(b.s + b.v * dt * invArc, 0, spec.finish - .2);
+  b.x += b.vx * dt;
+  b.vx = approach(b.vx, 0, 1.45, dt);
+  if (absval(b.x) > 8.5) {
+    b.x = sign(b.x) * 8.5;
+    b.vx *= -.41;
+  }
+  b.yaw *= 1 - 5 * dt;
+  if (!b.stun) {
+    b.offset = b.x - b.base;
+    b.spin = b.vx = b.tumble = b.avoid = 0;
+    b.recovery = .75;
+  }
+}
 static void opponentsStep(double dt, int count) {
   auto &d = driver;
   for (int i = 0; i < count; i++) {
     auto &b = bots[i];
     const auto here = at(b.s);
+    b.contact = decay(b.contact, dt);
+    if (b.stun) {
+      spinOut(b, dt, here.invArc);
+      continue;
+    }
+    b.recovery = decay(b.recovery, dt);
     const double ahead = at(b.s + 42).heading;
     const double corner = absval(ahead - here.heading) * 32 / spec.surface;
     const double pace = b.top + 2.6 * sine(.75 * d.time + i) - corner +
                         clamp((d.s - b.s) * .14, -8, 10);
-    b.contact = decay(b.contact, dt);
-    b.stun = decay(b.stun, dt);
-    b.v += clamp((b.stun ? 12 : pace) - b.v, -17 * dt, (10.2 + i * .52) * dt);
+    b.v += clamp(pace - b.v, -18 * dt, (11.7 + i * .57) * dt);
     b.s += b.v * dt * here.invArc;
     const double lane = b.base + sine(b.s * .014 + i) * .97;
     double avoid = 0;
@@ -245,13 +289,15 @@ static void opponentsStep(double dt, int count) {
         avoid = -avoid;
     }
     b.avoid += clamp(avoid - b.avoid, -dt * 5, dt * 5);
-    b.offset = approach(b.offset, 0, 1.5, dt);
+    b.offset += clamp(-b.offset * 1.5, -6, 6) * dt;
     const double x = clamp(lane + b.avoid + b.offset, -8.83, 8.83);
     b.vx = clamp((x - b.x) / dt, -9, 9);
     b.x = x;
     b.yaw = clamp(b.vx / (10 + b.v), -.23, .23);
     for (int j = 0; j < i; j++) {
       auto &a = bots[j];
+      if (a.stun || a.recovery || b.recovery)
+        continue;
       if (absval(a.s - b.s) < 4.65 && absval(a.x - b.x) < 2.14) {
         auto &rear = a.s < b.s ? a : b;
         auto &lead = a.s < b.s ? b : a;
@@ -274,7 +320,18 @@ static void opponentsStep(double dt, int count) {
                      b.vx, b.v, spec.mass, b.mass))
       continue;
     const double side = contact.side, strength = contact.severity;
-    d.v = clamp(d.v + contact.player_delta, 0, spec.top + 23);
+    const double closing = d.v - b.v;
+    const double lateral = (d.vx - b.vx) * side;
+    const bool ram =
+        contact.front > 0 && (closing >= 14 || (d.boost && closing >= 2));
+    const bool sideHit =
+        !contact.front && dz > -1.8 &&
+        (lateral >= 8 || (d.boost && (lateral > 1.4 || closing >= 5)));
+    if (d.v >= 25 && (ram || sideHit)) {
+      knockOut(b, i, contact);
+      continue;
+    }
+    d.v = clamp(d.v + contact.player_delta, 0, spec.top + 28);
     b.v = clamp(b.v + contact.rival_delta, 0, 120);
     if (contact.front) {
       b.s += contact.front * (contact.depth + .02) * here.invArc;
@@ -287,21 +344,16 @@ static void opponentsStep(double dt, int count) {
     }
     impact(strength, side, contact.front);
     d.yaw = d.angle;
-    if (strength > 14) {
-      b.stun = 1.1;
-      b.spin = side;
-      b.v *= .63;
-    }
     b.contact = .45;
   }
   d.rank = 1;
   for (int i = 0; i < count; i++)
-    if (bots[i].s > d.s)
+    if (!bots[i].stun && bots[i].s > d.s)
       d.rank++;
 }
-API(tick)
-void tick(double dt, double steer, int gas, int brake, int hand, int boost,
-          double sensitivity, double stability, int count, int num) {
+static void substep(double dt, double steer, int gas, int brake, int hand,
+                    int boost, double sensitivity, double stability, int count,
+                    int num) {
   auto &d = driver;
   if (d.s >= spec.finish || dt <= 0)
     return;
@@ -313,12 +365,17 @@ void tick(double dt, double steer, int gas, int brake, int hand, int boost,
   d.hit = decay(d.hit, dt);
   d.flash = decay(d.flash, dt);
   d.nearMiss = decay(d.nearMiss, dt);
+  d.koTimer = decay(d.koTimer, dt);
   dynamics(dt, steer, gas, brake, hand, boost, sensitivity, stability);
   opponentsStep(dt, count > 4 ? 4 : count);
   if (d.crash)
     return;
-  for (int i = 0; i < num && i < 80; i++) {
-    auto &p = items[i];
+  // Items are ordered along a one-way route. Only inspect the next crossing.
+  while (d.nextItem < num && d.nextItem < maxItems) {
+    auto &p = items[int(d.nextItem)];
+    if (p.s > d.s)
+      break;
+    d.nextItem++;
     if (p.used || p.s < prev || p.s > d.s || absval(d.x - p.x) > 1.85)
       continue;
     p.used = 1;
@@ -335,4 +392,16 @@ void tick(double dt, double steer, int gas, int brake, int hand, int boost,
     if (p.kind == 2)
       d.integrity = clamp(d.integrity + 38, 0, 100);
   }
+}
+
+API(tick)
+void tick(double dt, double steer, int gas, int brake, int hand, int boost,
+          double sensitivity, double stability, int count, int num) {
+  if (!(dt > 0 && dt <= 10))
+    return;
+  const int n = int(__builtin_ceil(dt * 120));
+  const double step = dt / n;
+  for (int i = 0; i < n; i++)
+    substep(step, steer, gas, brake, hand, boost, sensitivity, stability, count,
+            num);
 }

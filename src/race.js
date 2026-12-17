@@ -32,8 +32,9 @@ function bind(obj, view, names) {
 }
 function sampleCourse(course) {
   if (!roadCache.has(course)) {
-    const road = new Float64Array(3072 * 3)
-    for (let i = 0; i < 3072; i++) {
+    const count = Math.ceil(course.length / 2) + 32
+    const road = new Float64Array(count * 3)
+    for (let i = 0; i < count; i++) {
       const s = i * 2,
         k = course.slope(s),
         g = (course.height(s + 1) - course.height(s - 1)) * 0.5
@@ -54,7 +55,10 @@ export class Race {
     this.stage = stage
     this.car = models[car]
     this.wasm = wasm
-    array(wasm.samples(), 3072 * 3).set(sampleCourse(stage))
+    const course = sampleCourse(stage)
+    if (course.length > wasm.sampleCapacity() * 3)
+      throw new RangeError('Route exceeds road capacity')
+    array(wasm.samples(), course.length).set(course)
     const specs = {
       ...this.car,
       finish,
@@ -78,39 +82,38 @@ export class Race {
             x,
             base: x,
             top:
-              (stage.id === 0 ? 35 : 45) +
+              (stage.id === 0 ? 42 : 51) +
               i * 3.35 +
-              stage.zone * 1.45 +
+              stage.zone * 1.65 +
               (stage.kind === 4 ? 3 : 0),
             mass: models[(car + 1 + i) % models.length].mass,
           }),
         )
     const gap = stage.kind === 3 ? 96 : 128
-    this.bottles = Array.from(
-      { length: Math.floor((finish - 113) / gap) + 1 },
-      (_, i) =>
-        Object.assign(record(wasm.pickups(), fields.Item, i), {
-          s: 48 + i * gap,
-          x: i === 0 ? 0 : Math.round(5.85 * sin(i * 2.01 + stage.id)),
-          kind: i % 6 === 3 ? 2 : i % 4 === 1 ? 1 : 0,
-        }),
+    const length = Math.floor((finish - 113) / gap) + 1
+    if (length > wasm.itemCapacity())
+      throw new RangeError('Route exceeds pickup capacity')
+    this.bottles = Array.from({ length }, (_, i) =>
+      Object.assign(record(wasm.pickups(), fields.Item, i), {
+        s: 48 + i * gap,
+        x: i === 0 ? 0 : Math.round(5.85 * sin(i * 2.01 + stage.id)),
+        kind: i % 6 === 3 ? 2 : i % 4 === 1 ? 1 : 0,
+      }),
     )
   }
   step(dt, input = {}) {
     const axis = clamp(input.axis ?? +!!input.right - +!!input.left, -1, 1)
-    const n = Math.ceil(dt * 120)
-    for (let i = 0; i < n; i++)
-      this.wasm.tick(
-        dt / n,
-        axis,
-        +!!input.gas,
-        +!!input.brake,
-        +!!input.drift,
-        +!!input.boost,
-        input.sensitivity ?? 1,
-        input.assist ?? 0.74,
-        this.bots.length,
-        this.bottles.length,
-      )
+    this.wasm.tick(
+      dt,
+      axis,
+      +!!input.gas,
+      +!!input.brake,
+      +!!input.drift,
+      +!!input.boost,
+      input.sensitivity ?? 1,
+      input.assist ?? 0.74,
+      this.bots.length,
+      this.bottles.length,
+    )
   }
 }

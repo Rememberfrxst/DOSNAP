@@ -31,9 +31,13 @@ const defaults = {
 const fresh = () => JSON.parse(JSON.stringify(defaults))
 export const prefs = fresh()
 try {
-  if (localStorage.redline3)
+  if (localStorage.redline4)
+    Object.assign(prefs, JSON.parse(localStorage.redline4))
+  else if (localStorage.redline3) {
     Object.assign(prefs, JSON.parse(localStorage.redline3))
-  else if (localStorage.redline2) {
+    // Longer courses get fresh time trials. Keep the previous records intact in redline3.
+    for (const rec of Object.values(prefs.records)) delete rec.time
+  } else if (localStorage.redline2) {
     const old = JSON.parse(localStorage.redline2)
     // v2 used automatic throttle and a different track length. Keep clears and customization.
     Object.assign(prefs, old, { auto: false, layout: {} })
@@ -42,7 +46,7 @@ try {
 } catch {}
 export function save() {
   try {
-    localStorage.redline3 = JSON.stringify(prefs)
+    localStorage.redline4 = JSON.stringify(prefs)
   } catch {}
 }
 export const idLabel = (n) => String(n + 1).padStart(2, '0')
@@ -95,7 +99,7 @@ export function menu(actions) {
       lvl.mode.toUpperCase()
     const [first, last] = lvl.name.toUpperCase().split(' ')
     $('location').innerHTML = first + '<br><em>' + last + '</em>'
-    $('distance').textContent = lvl.km.toFixed(1) + ' KM'
+    $('distance').textContent = lvl.km.toFixed(2) + ' KM'
     $('goal').textContent = lvl.goal.toUpperCase()
     $('routeName').textContent =
       lvl.course.toUpperCase() + '   /   ' + lvl.sky.toUpperCase()
@@ -144,8 +148,8 @@ export function menu(actions) {
     <h3>${m.name.toUpperCase()}</h3>
     <p>${m.cyl} CYL &nbsp; · &nbsp; ${m.mass} KG &nbsp; · &nbsp; ${Math.round(m.top * 3.6)} KM/H</p>
     ${[
-      ['Top speed', m.top],
-      ['Acceleration', m.drive * 6.3],
+      ['Top speed', m.top * 0.94],
+      ['Acceleration', m.drive * 5.2],
       ['Grip', m.grip * 81],
     ]
       .map(
@@ -201,7 +205,7 @@ export function menu(actions) {
        ${trace(l)}<strong>${l.mode.toUpperCase()}</strong>
        <em>${l.course} · ${l.sky}</em>
        <span>${l.goal}</span>
-       <span>${l.km.toFixed(1)} km · ★ ${Math.ceil(l.km * 2)}</span>
+       <span>${l.km.toFixed(2)} km · ★ ${Math.ceil(l.km * 2)}</span>
        <b>${record?.time ? 'PB ' + record.time.toFixed(2) + ' s' : '—'}</b>
       </button>`
      })
@@ -241,10 +245,14 @@ export function menu(actions) {
     const tabs = ['Driving', 'Touch', 'Keys', 'Audio']
     const options = {
       Driving:
-        `<div class="steerModes"><strong>Steering</strong><button id="buttonsMode" class="${prefs.steering === 'Buttons' ? 'chosen' : ''}">‹ &nbsp; BUTTONS &nbsp; ›</button><button id="tiltMode" class="${prefs.steering === 'Tilt' ? 'chosen' : ''}"><svg viewBox="0 0 28 28"><rect x="5" y="8" width="18" height="12" rx="2" transform="rotate(-18 14 14)"/><path d="M3 9Q5 3 13 3M15 25Q23 25 25 18"/></svg>TILT</button></div>` +
+        `<div class="steerModes" role="group" aria-label="Steering method">
+        <button id="buttonsMode" aria-pressed="${prefs.steering === 'Buttons'}" class="${prefs.steering === 'Buttons' ? 'chosen' : ''}">
+        <svg viewBox="0 0 36 26"><path d="M12 5l-8 8 8 8M24 5l8 8-8 8"/></svg>Left / Right Buttons</button>
+        <button id="tiltMode" aria-pressed="${prefs.steering === 'Tilt'}" class="${prefs.steering === 'Tilt' ? 'chosen' : ''}">
+        <svg viewBox="0 0 34 30"><rect x="6" y="8" width="22" height="14" rx="3" transform="rotate(-18 17 15)"/><path d="M3 10Q5 3 14 3M20 27Q29 27 31 20"/></svg>Phone Tilt</button></div>` +
         (prefs.steering === 'Tilt'
-          ? `<div class="calibrate"><div>Hold your phone level<br><span id="tiltStatus">Listening…</span></div><button id="zeroTilt">SET CENTER</button></div>` +
-            slider('range', 'Full turn at', 12, 42)
+          ? `<div class="calibrate"><div>Hold steady, then set center<br><span id="tiltStatus">Listening…</span></div><button id="zeroTilt">Set center</button></div>` +
+            slider('range', 'Full tilt at', 12, 42)
           : '') +
         slider('sensitivity', 'Steering sensitivity', 50, 150) +
         slider('assist', 'Steering damping', 0, 100) +
@@ -393,7 +401,10 @@ export function menu(actions) {
     zone = Math.floor(prefs.id / 5)
     events()
   }
-  $('tune').onclick = $('settings').onclick = settings
+  $('tune').onclick = $('settings').onclick = () => {
+    tab = 'Driving'
+    settings()
+  }
   $('closePanel').onclick = close
   addEventListener('resize', layout)
   addEventListener(

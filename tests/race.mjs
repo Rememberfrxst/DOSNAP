@@ -20,6 +20,12 @@ for (const { id } of levels) {
   }
 }
 setStage(0)
+const launch = new Race()
+launch.bots = []
+for (let i = 0; i < 360 && launch.v * 3.6 < 100; i++)
+  launch.step(1 / 120, { gas: true })
+assert.ok(launch.v * 3.6 >= 100 && launch.time < 2.15)
+console.log('Falken R6, no boost, 0–100 km/h in', launch.time.toFixed(2), 's')
 const r = new Race()
 r.bots = []
 advance(r, 3.6, { gas: true })
@@ -61,12 +67,12 @@ assert.ok(
     scrape.wall === -1 &&
     scrape.angle < 0,
 )
-function opponent(x, z, angle, v, rivalSpeed) {
+function opponent(x, z, angle, v, rivalSpeed, boost = false) {
   const t = new Race()
   Object.assign(t, { x, angle, v })
   t.bots.length = 1
   Object.assign(t.bots[0], { s: z, x: 0, base: 0, v: rivalSpeed })
-  t.step(1 / 120, { gas: true })
+  t.step(1 / 120, { gas: true, boost })
   return t
 }
 const side = opponent(-2, 0.42, 0.12, 45, 45)
@@ -74,7 +80,27 @@ assert.ok(side.impacts && side.impactFront === 0 && side.x < -2)
 const rear = opponent(0, 4.58, 0, 48, 36)
 assert.ok(rear.impactFront === 1 && rear.v < 48 && rear.bots[0].v > 36)
 const heavy = opponent(0, 4.6, 0, 83, 25)
-assert.ok(heavy.crashes === 1 && heavy.bots[0].stun)
+assert.ok(!heavy.crashes && heavy.bots[0].stun && heavy.bots[0].tumble)
+assert.ok(
+  heavy.takedowns === 1 &&
+    heavy.coins === 100 &&
+    heavy.charge > 66 &&
+    heavy.rank === 1,
+)
+advance(heavy, 0.56, { gas: true })
+assert.ok(Math.abs(heavy.bots[0].x) > 2 && heavy.bots[0].stun > 1)
+advance(heavy, 1.65, { gas: true })
+assert.equal(heavy.takedowns, 1)
+assert.ok(heavy.bots[0].recovery > 0 && !heavy.bots[0].stun)
+advance(heavy, 1.5, { gas: true })
+assert.ok(heavy.bots[0].v > 10 && !heavy.bots[0].recovery)
+const boosted = opponent(0, 4.55, 0, 52, 48, true)
+assert.equal(boosted.takedowns, 1)
+const sideRam = opponent(-2, 0.5, 0.24, 49, 46)
+assert.equal(sideRam.takedowns, 1)
+const rearEnded = opponent(0, -4.55, 0, 28, 67)
+assert.ok(rearEnded.crash && !rearEnded.takedowns)
+assert.ok(!rear.takedowns && !side.takedowns)
 const near = opponent(-2.58, 0.01, 0, 48, 35)
 assert.ok(!near.impacts && near.nearMiss && near.charge > 50)
 for (const [kind, charge] of [

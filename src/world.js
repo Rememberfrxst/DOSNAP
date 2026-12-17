@@ -451,7 +451,7 @@ export function world(scene) {
     bricks,
     rand,
   })
-  const rotors = []
+  const rotors = new Set()
   const flagTex = texture(128, 512, (c, w, h) => {
     c.fillStyle = '#121225'
     c.fillRect(0, 0, w, h)
@@ -471,11 +471,16 @@ export function world(scene) {
     c.fillText('DOSNAP', 0, 0)
   })
   const flagMat = new T.MeshBasicMaterial({ map: flagTex, side: T.DoubleSide })
-  const chunks = []
-  for (let start = -160; start < finish + 200; start += 160) {
+  const chunks = new Map()
+  const shared = new Set()
+  scene.userData.trackResources = shared
+  function buildSection(start) {
+    // Rebuild the same scenery on restarts, independent of render distance.
+    seed = 982 + stage.id * 7303 + (start + 160) * 131
+
     const group = new T.Group()
     scene.add(group)
-    chunks.push({ start, group })
+    chunks.set(start, group)
     const batches = new Map()
     function add(material, p, size, color, rotation, geo = cube) {
       if (!batches.has(material)) batches.set(material, { geo, items: [] })
@@ -648,7 +653,7 @@ export function world(scene) {
       rotor.rotation.order = 'YXZ'
       rotor.rotation.y = heading(s) - 0.36
       group.add(rotor)
-      rotors.push(rotor)
+      rotors.add(rotor)
       for (let i = 0; i < 3; i++) {
         const blade = new T.Mesh(cube, structure)
         blade.scale.set(0.83, 22, 0.34)
@@ -809,7 +814,7 @@ export function world(scene) {
           [H, H, 1],
           0xffffff,
           heading(s) + rand() - 0.5,
-          new T.PlaneGeometry(),
+          foliage,
         )
       }
     }
@@ -886,6 +891,9 @@ export function world(scene) {
           )
         }
     for (let [mat, { geo, items }] of batches) {
+      shared.add(geo)
+      shared.add(mat)
+      if (mat.map && !staticMaps.has(mat.map)) shared.add(mat.map)
       let m = new T.InstancedMesh(geo, mat, items.length)
       items.forEach(([matrix, color], i) => {
         m.setMatrixAt(i, matrix)
@@ -893,12 +901,34 @@ export function world(scene) {
       })
       group.add(m)
     }
-  }
-  for (const { group } of chunks) {
     group.updateMatrixWorld(true)
     group.traverse((node) => {
-      if (!rotors.includes(node)) node.matrixAutoUpdate = false
+      if (!rotors.has(node)) node.matrixAutoUpdate = false
     })
+  }
+  function stream(s, distance) {
+    const first = Math.max(-160, Math.floor((s - 80) / 160) * 160)
+    const last = Math.min(
+      Math.floor((finish + 200) / 160) * 160,
+      Math.floor((s + distance + 90) / 160) * 160,
+    )
+    for (const [start, group] of chunks) {
+      if (start >= first && start <= last) continue
+      group.traverse((o) => {
+        rotors.delete(o)
+        if (o.isInstancedMesh) o.dispose()
+        if (o.isMesh && !o.isInstancedMesh && o.geometry !== cube) {
+          o.geometry.dispose()
+          if (o.material !== roadMat) o.material.dispose()
+        }
+      })
+      group.removeFromParent()
+      chunks.delete(start)
+    }
+    for (let start = first; start <= last; start += 160) {
+      if (!chunks.has(start)) buildSection(start)
+      chunks.get(start).visible = start < s + distance
+    }
   }
   // Waterfront district across the starting bay
   const district = new T.InstancedMesh(cube, towers, 26)
@@ -912,7 +942,7 @@ export function world(scene) {
     tower.updateMatrix()
     district.setMatrixAt(i, tower.matrix)
   }
-  if (city || land === 'palm') chunks[1].group.add(district)
+  if (city || land === 'palm') scene.add(district)
   const banner = texture(1024, 128, (c) => {
     c.fillStyle = '#111020'
     c.fillRect(0, 0, 1024, 128)
@@ -1024,6 +1054,8 @@ export function world(scene) {
       }
       attr.needsUpdate = true
     }
+    district.visible = s < 240
+    stream(s, distance)
     for (const rotor of rotors)
       if (rotor.parent.visible) rotor.rotation.z = time * 0.67
     for (const g of gates) g.gate.visible = g.s > s - 15 && g.s < s + distance
@@ -1031,13 +1063,11 @@ export function world(scene) {
     sky.position.copy(cam.position)
     sea.position.z = -s
     uniforms.time.value = time
-    for (let c of chunks)
-      c.group.visible = c.start > s - 250 && c.start < s + distance
   }
 }
 
 export function disposeTrack(group) {
-  const resources = new Set()
+  const resources = group.userData.trackResources || new Set()
   group.traverse((obj) => {
     if (obj.isInstancedMesh) resources.add(obj)
     if (obj.geometry) resources.add(obj.geometry)

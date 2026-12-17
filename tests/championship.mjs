@@ -38,13 +38,29 @@ function driver(r) {
 }
 for (let id = 0; id < levels.length; id++) {
   setStage(id)
+  const metres = 2600 + 150 * id
+  assert.equal(stage.km, metres / 1000)
+  let measured = 0
+  for (let s = 0; s < finish; s++) {
+    const end = Math.min(s + 1, finish)
+    measured += Math.hypot(
+      end - s,
+      center(end) - center(s),
+      stage.height(end) - stage.height(s),
+    )
+    if (s % 17 === 0)
+      assert.ok(Math.abs(metres - measured - stage.metresLeft(end)) < 1)
+  }
+  assert.ok(Math.abs(metres - measured) < 0.1)
+  assert.equal(stage.metresLeft(finish), 0)
   signatures.add([center(0), center(160), center(850), finish].join('/'))
   for (let car = 0; car < models.length; car++) {
     const r = new Race(car)
     assert.equal(passed(r), false)
     assert.ok(r.bottles.every((p) => p.s < finish && Math.abs(p.x) < 8))
+    assert.ok(finish - r.bottles.at(-1).s < 194)
     let maxGear = 0
-    while (r.s < finish && r.time < 120) {
+    while (r.s < finish && r.time < 210) {
       r.step(1 / 60, driver(r))
       maxGear = Math.max(maxGear, r.gear)
       assert.ok(r.charge >= 0 && r.charge <= 100 && Math.abs(r.x) <= 9.2)

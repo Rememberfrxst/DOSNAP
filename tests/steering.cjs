@@ -56,7 +56,7 @@ const http = require('node:http')
     await page.screenshot({ path: 'test-output/steering.png' })
     await page.tap('#closePanel')
     assert.equal(await page.evaluate(() => window.sampling), false)
-    const saved = await page.evaluate(() => JSON.parse(localStorage.redline3))
+    const saved = await page.evaluate(() => JSON.parse(localStorage.redline4))
     assert.equal(saved.auto, false)
     assert.equal(saved.steering, 'Tilt')
     assert.equal(saved.records[0].clear, true)
@@ -95,7 +95,7 @@ const http = require('node:http')
     await page.tap('#tune')
     await page.tap('#buttonsMode')
     assert.equal(
-      await page.evaluate(() => JSON.parse(localStorage.redline3).steering),
+      await page.evaluate(() => JSON.parse(localStorage.redline4).steering),
       'Buttons',
     )
     assert.deepEqual(errors, [])

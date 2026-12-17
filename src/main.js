@@ -85,6 +85,7 @@ function clock(t) {
 function notice(r) {
   if (mode === 'count') return ''
   if (r.crash) return 'WRECK   /   RESET ' + r.crash.toFixed(1)
+  if (r.koTimer) return 'TAKEDOWN  +100'
   if (r.hit) return 'IMPACT'
   if (r.wall) return r.wall < 0 ? 'STEER RIGHT  ❯❯' : '❮❮  STEER LEFT'
   if (r.shield)
@@ -141,7 +142,9 @@ function finishRace() {
     race.coins +
     ' PTS   •   ' +
     race.crashes +
-    ' WRECKS'
+    ' WRECKS   •   ' +
+    race.takedowns +
+    ' KO'
   $('resume').textContent = clear && stage.id < 49 ? 'NEXT LEVEL' : 'RACE AGAIN'
   change('finish')
   sound.beep(clear ? 880 : 240, 0.65)
@@ -304,6 +307,12 @@ async function init() {
     last = performance.now()
     due = last
   })
+  // Leave unchanged labels alone so the WebView can reuse their text nodes.
+  function hudText(id, value) {
+    const node = $(id)
+    const text = String(value)
+    if (node.textContent !== text) node.textContent = text
+  }
   function update(now) {
     if (document.hidden || mode === 'pause' || mode === 'finish') return
     if (body.dataset.panel && body.dataset.panel !== 'Garage') return
@@ -398,15 +407,19 @@ async function init() {
       )
     } else {
       cam.clearViewOffset()
+      const ko =
+        race.koTimer && !race.crash
+          ? Math.sin(Math.PI * (1 - race.koTimer / 1.18) ** 0.58)
+          : 0
       const hood = prefs.camera === 'Hood' && !race.crash,
         far = prefs.camera === 'Far' || race.crash
       const target =
-        (portrait ? 78 : hood ? 72 : 58) + v * 0.097 + (boost ? 9 : 0)
+        (portrait ? 78 : hood ? 72 : 58) + v * 0.097 + (boost ? 9 : 0) + ko * 6
       cam.fov += (target - cam.fov) * (1 - Math.exp(-dt * 6))
       const chase = trackPos(
-        s - (far ? 9.6 : 7.52) - (portrait ? 2 : 0),
+        s - (far ? 9.6 : 7.52) - ko * 3.8 - (portrait ? 2 : 0),
         clamp(x * 0.97 - Math.sin(race.angle) * 3.1, -9.83, 9.83),
-        (far ? 4.55 : 3.04) + v * 0.004,
+        (far ? 4.55 : 3.04) + v * 0.004 + ko * 0.81,
       )
       cam.position.copy(chase)
       cam.position.x += hit * (Math.random() - 0.5) * 0.62
@@ -425,38 +438,51 @@ async function init() {
         cam.lookAt(trackPos(s + 23, x + race.yaw * 9, 0.1))
       }
       cam.rotateZ(-vx * 0.0022 + hit * 0.06 * Math.sin(time * 42))
-      if (now - lastHud > 45 || mode === 'finish' || time === 0) {
+      if (
+        now - lastHud > (time === 0 ? 120 : 50) ||
+        mode === 'finish' ||
+        resetClock
+      ) {
         lastHud = now
-        $('posLabel').textContent = stage.solo ? 'LEVEL' : 'POS'
-        $('pos').textContent = stage.solo ? idLabel(stage.id) : rank
-        $('field').textContent = stage.solo ? '' : ' / 5'
-        $('objective').textContent = objective(race)
-        $('gear').textContent =
-          'G' + race.gear + '  ·  ' + Math.round(race.rpm / 100) * 100 + ' RPM'
-        $('time').textContent = clock(time)
-        $('speed').textContent = Math.round(v * 3.6)
-          .toString()
-          .padStart(3, '0')
+        hudText('posLabel', stage.solo ? 'LEVEL' : 'POS')
+        hudText('pos', stage.solo ? idLabel(stage.id) : rank)
+        hudText('field', stage.solo ? '' : ' / 5')
+        hudText('objective', objective(race))
+        const metres = stage.metresLeft(s)
+        const remaining =
+          metres < 1000
+            ? Math.ceil(metres) + ' M'
+            : (metres / 1000).toFixed(2) + ' KM'
+        hudText('gear', 'G' + race.gear + '  ·  ' + remaining + ' LEFT')
+        hudText('time', clock(time))
+        hudText(
+          'speed',
+          Math.round(v * 3.6)
+            .toString()
+            .padStart(3, '0'),
+        )
         $('nitro').style.width = charge + '%'
-        $('bar').style.width = (s / finish) * 100 + '%'
+        $('bar').style.width = (1 - metres / (stage.km * 1000)) * 100 + '%'
         $('health').style.width = race.integrity + '%'
         $('health').style.background =
           race.integrity < 40 ? '#ff5a32' : 'var(--acid)'
-        $('items').textContent =
-          '⚡ ' + race.picked + '   ·   ' + race.coins + ' PTS'
-        $('status').textContent = 'BODY ' + Math.ceil(race.integrity) + '%'
+        hudText('items', '⚡ ' + race.picked + '   ·   ' + race.coins + ' PTS')
+        hudText('status', 'BODY ' + Math.ceil(race.integrity) + '%')
         const turn = heading(s) - heading(s + 28 + v * 0.67)
-        $('direction').textContent =
+        hudText(
+          'direction',
           mode === 'run' &&
-          v > 12 &&
-          Math.abs(turn) > 0.048 &&
-          !race.crash &&
-          !race.wall
+            v > 12 &&
+            Math.abs(turn) > 0.048 &&
+            !race.crash &&
+            !race.wall
             ? turn < 0
               ? '❮❮  LEFT'
               : 'RIGHT  ❯❯'
-            : ''
-        $('notice').textContent = notice(race)
+            : '',
+        )
+        hudText('notice', notice(race))
+        $('notice').classList.toggle('ko', !!race.koTimer && !race.crash)
         $('impact').style.opacity = Math.min(1, hit * 1.38)
         $('surge').style.opacity =
           mode === 'run' ? (boost ? 0.63 : flash * 0.5) : 0

@@ -153,6 +153,14 @@ export async function cars(scene) {
     contact.material.polygonOffset = true
     contact.material.polygonOffsetFactor = -1
     plane(plate, 0.532, 0.15, frame, 0, 0.54, 2.382 + rear)
+    // Keep tyre contact shadows on the tarmac as the whole rival chassis rolls.
+    const rig = new T.Group()
+    rig.position.y = 0.61
+    car.add(rig)
+    const hull = new T.Group()
+    hull.position.y = -0.61
+    rig.add(hull)
+    hull.add(frame, ...wheels)
     const lights = [],
       jets = []
     for (const sign of [-1, 1]) {
@@ -208,9 +216,20 @@ export async function cars(scene) {
       const { s, x, v, vx = 0, drift, boost } = state
       for (const paint of paints) paint.color.set(paintColor)
       car.position.copy(trackPos(s, x, 0.019))
-      const wreck = state.crash || state.stun || 0
-      const progress = wreck ? 1 - wreck / (state.crash ? 1.62 : 1.1) : 0
-      const jump = Math.sin(Math.PI * progress)
+      const since = state.stun ? 2.1 - state.stun : 0
+      const flight = Math.min(1, since / 0.81)
+      const arc = 4 * flight * (1 - flight)
+      const roll = state.tumble
+        ? Math.PI * 2 * flight
+        : Math.sin(Math.PI * flight) * 0.56
+      rig.position.y =
+        0.61 +
+        arc * (state.tumble ? 1.72 : 0.7) +
+        Math.abs(Math.sin(since * 18)) * Math.max(0, 1 - since) * 0.12
+      rig.rotation.set(arc * 0.3, 0, -state.spin * roll, 'YXZ')
+      const wreck = state.crash || 0
+      const progress = wreck ? 1 - wreck / 1.62 : Math.min(1, since / 1.07)
+      const jump = wreck ? Math.sin(Math.PI * progress) : 0
       const turn = state.spin * progress * (2 - progress) * Math.PI * 2
       car.rotation.set(grade(s), heading(s) - state.yaw + turn, 0, 'YXZ')
       frame.rotation.set(
@@ -237,7 +256,8 @@ export async function cars(scene) {
           (wheel.position.x < 0 ? Math.PI : 0) -
           (wheel.name.endsWith('front') ? (state.steer || 0) * 0.18 : 0)
       }
-      for (let lamp of lights) lamp.material.opacity = braking ? 1 : 0.53
+      for (let lamp of lights)
+        lamp.material.opacity = state.stun ? 0.2 : braking ? 1 : 0.53
       for (let jet of jets) {
         jet.visible = !!boost
         jet.scale.y =

@@ -1,6 +1,6 @@
-# DOSNAP · Redline Coast 3.0
+# DOSNAP · Redline Coast 4.0
 
-An offline arcade racer with seven original Blender cars, 50 events across ten regions, manual steering, crash recovery and collectible energy bottles.
+An offline arcade racer with seven original Blender cars, 50 events across ten regions, touch and tilt steering, rival takedowns and collectible energy bottles.
 
 [Download Android APK](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/downloads/Redline-Coast.apk) · [Download browser build](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/index.html) · [APK checksum](downloads/SHA256SUMS)
 
@@ -8,17 +8,21 @@ An offline arcade racer with seven original Blender cars, 50 events across ten r
 
 ## Start racing
 
-**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 and 2. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
+**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 3. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
 
 **Browser** users can open the downloaded HTML in a modern browser with WebGL 2, WebAssembly and hardware acceleration. If local HTML is restricted, run `python3 -m http.server 3000` in the project folder and visit `http://localhost:3000`.
 
-**Upgrading from 2.0** keeps cleared levels, model selection, paint, key bindings and driving preferences in the same storage location. Acceleration defaults to manual with a fresh button layout. Personal times start over for the new course lengths and handling. Progress is stored locally when the device allows it.
+**Upgrading from 3.0** keeps cleared levels, stars, cars, paint, controls and driving preferences when updating in place. New personal times start fresh because the course lengths have changed. The previous records stay in the old local save. Version 2 saves also migrate, with manual acceleration and a fresh button layout. Progress is local to the device and browser.
 
-### Tilt steering
+### Choose your steering
 
-1. Select **Settings → Driving → Tilt**. Allow motion access if your browser asks. Android uses the gravity sensor or accelerometer. The browser version uses device orientation when supported, typically on HTTPS or localhost.
-2. Hold the phone in your normal driving position and tap **Set center**. The readout should show 0°. A two-degree dead zone filters small hand movements. **Full turn at** changes how far you need to tilt for full steering lock.
-3. Hold **GAS** and lower the left or right edge to turn. Tap **Center** during a race to recalibrate. Arrow buttons override tilt. If the sensor is missing or permission is unavailable, use the arrows or select **Buttons** in Driving.
+Open **Settings → Driving**. **Left / Right Buttons** gives you two thumb controls. Tap for a small correction or hold for a tighter turn. Slide across the gap to change direction without releasing the throttle.
+
+For **Phone Tilt**, follow these steps.
+
+1. Select **Phone Tilt**. Allow motion access if your browser asks. Android uses the gravity sensor or accelerometer. The browser version uses device orientation when supported, typically on HTTPS or localhost.
+2. Hold the phone in your normal driving position and tap **Set center**. The readout should show 0°. A two-degree dead zone filters small hand movements. **Full tilt at** changes how far you need to tilt for full steering lock.
+3. Hold **GAS** and lower the left or right edge to turn. Tap **Center** during a race to recalibrate. During tilt driving, the arrows disappear and the wheel shows your steering input. If there is no motion signal or access is denied, the arrows return automatically.
 
 The Android app only samples while calibrating or driving. It passes the lateral angle to the offline game and stores the chosen center per orientation on the device. It does not send sensor readings over the network.
 
@@ -26,9 +30,10 @@ The Android app only samples while calibrating or driving. It passes the lateral
 
 ### At the wheel
 
-- Hold **GAS** to leave the grid. The timer and opponents start when you accelerate. Tap the arrows for small corrections and hold to turn further. Releasing the steering keeps your heading as the road bends.
+- Hold **GAS** to leave the grid. The timer and opponents start when you accelerate. Releasing the steering keeps your heading as the road bends.
 - Lift off or **BRAKE** before a bend. Wet roads and snow reduce grip. Hold **DRIFT** while steering above 54 km/h to slide and recharge. Slide your thumb from GAS to **NITRO** for a boost once above 18 km/h.
-- Door contact pushes cars apart. Rear impacts transfer momentum. Scraping a barrier slows you down until you steer clear. Hard impacts or zero body health cause a spin and a reset with two seconds of protection.
+- From 90 km/h, ram a slower rival from behind with a speed advantage of about 51 km/h, or slam into its side. Nitro lowers the impact threshold. A takedown gives **100 points and 22 nitro**. The rival spins or rolls, slides out of the way and rejoins after a short recovery.
+- Light door contact pushes cars apart. Ordinary rear impacts transfer momentum. Scraping a barrier slows you down until you steer clear. Hard impacts or zero body health cause a spin and a reset with two seconds of protection.
 - Near misses give nine nitro units. Collect bottles less than five seconds apart to multiply pickup points up to four times. The cap for both nitro and body health is 100.
 
 | Bottle | Effect |
@@ -37,9 +42,11 @@ The Android app only samples while calibrating or driving. It passes the lateral
 | Gold lightning | +65 nitro |
 | Green cross | +18 nitro and +38 body health |
 
-![Garage](art/garage.png)
+![Nitro takedown in the controlled collision test](art/takedown.png)
 
 ## Garage
+
+![Garage](art/garage.png)
 
 Swipe to inspect a car, use the arrows to switch models and tap a swatch to repaint. The seven cars have individual mass, grip, engine, gearing thresholds, braking and top speed settings.
 
@@ -61,7 +68,7 @@ The ten regions include the bridges of Redline Coast, Granite Pass, Neon Harbour
 
 ![New York](art/city.png)
 
-Each region has five routes. All 50 are selectable. Pass the gates at 25%, 50% and 75% to see split times. Clearing a goal earns a star. Earn another by avoiding wrecks and a third by reaching the bottle quota shown beside the star on the event card. The level list remembers clears, stars and personal times. A clear lets you continue to the next event.
+Each region has five routes. All 50 are selectable. Bay Bridge starts at 2.60 km. Each event adds 150 m, reaching 9.95 km on Empire Mile. The distance display accounts for curves and hills and counts down in metres over the last kilometre. Pass the gates at 25%, 50% and 75% to see split times. Clearing a goal earns a star. Earn another by avoiding wrecks and a third by reaching the bottle quota shown beside the star on the event card. The level list remembers clears, stars and personal times. A clear lets you continue to the next event.
 
 | Event | Goal |
 | --- | --- |
@@ -88,13 +95,14 @@ The graphics button cycles mobile profiles. Resolution can drop dynamically to r
 
 ## Development
 
-Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run build` to produce the portable HTML. The Android WebView and desktop browser use the same assets and WebAssembly module. Rendering, menus, sound and input are implemented in JavaScript. The game draws cars with batched wheels and simplified distant models. Reusable particles, three pooled bottle models and instanced road sections limit per-frame work.
+Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run build` to produce the portable HTML. The Android WebView and desktop browser use the same assets and WebAssembly module. Rendering, menus, sound and input are implemented in JavaScript. The game draws cars with batched wheels and simplified distant models. Reusable particles, three pooled bottle models and instanced scenery limit per-frame work. The renderer streams 160 m road sections near the player and discards old ones. Physics substeps run inside WebAssembly. A cursor tracks the next bottle so the simulation can skip all previously passed items.
 
 - `npm run physics` uses Zig 0.13.0 as a cross-compiler. Set `ZIG` to the executable path if needed. It compiles the C11 vehicle contact solver and C++17 driving simulation to WebAssembly, then regenerates `src/drive.generated.js`. The checked-in file lets normal builds run without Zig. Physics substeps are at most 1/120 second. Each race owns a fixed block of WebAssembly memory shared with JS through typed views.
 - `npm run model` regenerates all seven GLBs with Blender 4.3.2 on PATH. Rebuild the HTML after asset or physics changes.
 - `npm test` checks the models, driving dynamics, collisions, all 350 car and event combinations using a test-only controller, and Chromium rendering. Set `CHROME` if the executable differs from `/usr/bin/chromium`.
 - `npm run tilt-test` uses simulated inputs to test landscape and portrait direction, calibration, saved controls, permission-independent fallback and sensor subscription changes. Test on a physical phone to measure real motion response.
-- `node tests/benchmark.mjs /path/to/v2` compares the median time for 120,000 simulation steps on each version’s own first route. It does not measure graphics or phone FPS.
+- `npm run stream-test` checks road coverage across four routes up to level 50, restarts, the seven-section cache limit and a rendered nitro takedown.
+- `node tests/benchmark.mjs /path/to/v3` compares the median time for 120,000 simulation steps on each version’s own first route. It does not measure graphics or phone FPS.
 - `npm run mobile-test` checks manual launch, bottle collection, boost, simultaneous touch, steering slides, a wreck, rotation, pause and graphics budgets.
 - `npm run tour-test` checks the garage, stage selection, controls, layout editing and persistence. Screenshots go to `test-output/`.
 - `node tests/sound.cjs` renders all seven cars offline and checks signal levels and pause behavior.

@@ -67,6 +67,16 @@ export function effects(scene, camera) {
         p.position.y += dt * 1.45
         if (!active || p.material.opacity < 0) p.visible = false
       }
+    if (active)
+      for (const b of race.bots) {
+        if (!b.stun || Math.abs(b.s - race.s) > 20) continue
+        const p = puffs[cursor++ % puffs.length]
+        p.visible = true
+        p.position.copy(trackPos(b.s, b.x, 0.55))
+        p.scale.setScalar(1.16 + Math.random() * 0.74)
+        p.material.color.set(0x645d65)
+        p.material.opacity = 0.77
+      }
     if (
       !active ||
       !(
@@ -180,6 +190,7 @@ function spray(scene) {
   let cursor = 0,
     current,
     impacts,
+    takedowns,
     picked
   function emit(origin, number, colors, jet = false) {
     for (let i = 0; i < number; i++) {
@@ -200,6 +211,7 @@ function spray(scene) {
     if (current !== r || !active) {
       current = r
       impacts = 0
+      takedowns = 0
       picked = 0
       mesh.visible = false
       if (mesh.count) {
@@ -208,6 +220,19 @@ function spray(scene) {
       }
       if (!active) return
     }
+    if (r.takedowns !== takedowns) {
+      takedowns = r.takedowns
+      const b = r.bots[r.victim]
+      emit(
+        trackPos(b.s, b.x, 1.1),
+        90,
+        [0xffd57a, 0xff5718, 0xffffff, 0x38323c, 0x454656],
+      )
+    }
+    for (const bot of r.bots)
+      if (bot.stun > 1.34 && Math.abs(bot.s - r.s) < 16) {
+        emit(trackPos(bot.s, bot.x, 0.65), 5, [0xff822a, 0xffef97, 0xffcd50])
+      }
     if (r.impacts !== impacts) {
       impacts = r.impacts
       const origin = trackPos(

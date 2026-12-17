@@ -82,7 +82,8 @@ export function initBottles(scene) {
   return (r, t, enabled) => {
     let i = 0
     if (enabled)
-      for (const p of r.bottles) {
+      for (let n = r.nextItem; n < r.bottles.length; n++) {
+        const p = r.bottles[n]
         if (p.used || p.s <= r.s) continue
         if (p.s > r.s + 245 || i === pool.length) break
         const { root, can, fluid, brand, halo, pool: light } = pool[i++]

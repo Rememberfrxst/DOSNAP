@@ -90,8 +90,23 @@ export function touchControls() {
       const next = document
         .elementFromPoint(e.clientX, e.clientY)
         ?.closest('[data-key]')
-      const key =
+      let key =
         next?.parentElement === b.parentElement ? next.dataset.key : null
+      // Keep a resting thumb engaged across the seam or just outside a button.
+      if (
+        !key &&
+        b.parentElement.classList.contains('steering') &&
+        !b.classList.contains('moved')
+      ) {
+        const rect = b.parentElement.getBoundingClientRect()
+        if (
+          e.clientY > rect.top - 14 &&
+          e.clientY < rect.bottom + 14 &&
+          e.clientX > rect.left - 14 &&
+          e.clientX < rect.right + 14
+        )
+          key = e.clientX < rect.left + rect.width / 2 ? 'left' : 'right'
+      }
       if (key !== active.get(e.pointerId)) {
         active.set(e.pointerId, key)
         paint()

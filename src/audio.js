@@ -247,6 +247,12 @@ export class Sound {
     }
     this.gear = r.gear
     if (r.boost && !this.boost) this.burst(330, 0.16, 0.35, false, 1560)
+    if (r.takedowns > (this.takedowns || 0)) {
+      this.oneShot(this.hitClip, 0.98, 0.74)
+      this.burst(3860, 0.49, 0.41, true)
+      this.burst(173, 0.52, 0.58, false, 38)
+    }
+    this.takedowns = r.takedowns
     if (r.impacts > (this.impacts || 0)) {
       this.oneShot(this.hitClip, r.crash ? 0.94 : 0.43, r.crash ? 0.81 : 1.17)
       if (r.crash) {

@@ -4,10 +4,10 @@ export const models = [
     type: 'Sport coupé',
     color: 0xff4412,
     mass: 1510,
-    top: 82,
-    drive: 13.5,
+    top: 93.5,
+    drive: 16.5,
     grip: 1.03,
-    brakes: 15,
+    brakes: 17.2,
     cyl: 6,
     rpm: 7900,
     tail: 0.803,
@@ -17,10 +17,10 @@ export const models = [
     type: 'AWD sportback',
     color: 0x368bff,
     mass: 1720,
-    top: 85,
-    drive: 14.3,
+    top: 96.9,
+    drive: 17.4,
     grip: 1.1,
-    brakes: 14,
+    brakes: 16.1,
     cyl: 8,
     rpm: 7350,
     tail: 0.842,
@@ -30,10 +30,10 @@ export const models = [
     type: 'Mid-engine GT',
     color: 0xffb600,
     mass: 1350,
-    top: 91,
-    drive: 12.7,
+    top: 103.7,
+    drive: 15.5,
     grip: 0.98,
-    brakes: 16,
+    brakes: 18.4,
     cyl: 10,
     rpm: 9050,
     tail: 0.688,
@@ -43,10 +43,10 @@ export const models = [
     type: 'Sport estate',
     color: 0xc0dae2,
     mass: 1860,
-    top: 78,
-    drive: 14.6,
+    top: 88.9,
+    drive: 17.8,
     grip: 1.17,
-    brakes: 14.5,
+    brakes: 16.7,
     cyl: 5,
     rpm: 7250,
     tail: 0.89,
@@ -56,10 +56,10 @@ export const models = [
     type: 'Open speedster',
     color: 0x00c7a2,
     mass: 1235,
-    top: 86,
-    drive: 14.1,
+    top: 98.0,
+    drive: 17.2,
     grip: 1.07,
-    brakes: 16.2,
+    brakes: 18.6,
     cyl: 6,
     rpm: 8650,
     tail: 0.702,
@@ -69,10 +69,10 @@ export const models = [
     type: 'Muscle fastback',
     color: 0x9948de,
     mass: 1835,
-    top: 89,
-    drive: 15.5,
+    top: 101.5,
+    drive: 18.9,
     grip: 0.93,
-    brakes: 14.3,
+    brakes: 16.4,
     cyl: 8,
     rpm: 6850,
     tail: 0.847,
@@ -82,10 +82,10 @@ export const models = [
     type: 'Rally hatch',
     color: 0xf1f3ff,
     mass: 1285,
-    top: 77,
-    drive: 14.4,
+    top: 87.8,
+    drive: 17.6,
     grip: 1.2,
-    brakes: 15.7,
+    brakes: 18.1,
     cyl: 5,
     rpm: 8250,
     tail: 0.845,
@@ -151,10 +151,8 @@ export function route(id) {
           rain: 0x8292a6,
           sunset: 0xffab90,
         }[sky]
-  const length =
-    id === 0
-      ? 1650
-      : [2250, 2080, 2520, 2820, 3260][kind] + zone * 117 + ((id * 11) % 187)
+  // Measure distance along the 3D road so each level adds exactly 150 m.
+  const km = (2600 + 150 * id) / 1000
   const a =
       (id === 0 ? 0.34 : 0.49 + zone * 0.038) *
       turn *
@@ -174,17 +172,33 @@ export function route(id) {
     hill *
       (5.7 * Math.sin(s / (157 + kind * 12) + phase) +
         2.15 * Math.sin(s / 79 + phase * 0.77))
-  let km = 0
-  for (let s = 0; s < length; s += 4)
-    km +=
-      (Math.min(4, length - s) *
-        Math.hypot(1, slope(s), (height(s + 2) - height(s - 2)) / 4)) /
-      1000
+  // Keep sparse distance markers for the HUD, including the hills and bends.
+  const markers = new Float32Array(Math.ceil((km * 1000) / 32) + 1)
+  let length = 0
+  for (let remaining = km * 1000; remaining > 0; ) {
+    if (length % 32 === 0) markers[length / 32] = remaining
+    const rate = Math.hypot(
+      1,
+      slope(length + 2),
+      (height(length + 4) - height(length)) / 4,
+    )
+    const advance = Math.min(4, remaining / rate)
+    length += advance
+    if (advance < 4) break
+    remaining -= advance * rate
+  }
+  function metresLeft(s) {
+    if (s <= 0) return km * 1000
+    if (s >= length) return 0
+    const i = Math.floor(s / 32)
+    const fraction = (s - i * 32) / Math.min(32, length - i * 32)
+    return markers[i] + fraction * (markers[i + 1] - markers[i])
+  }
   const target = [
     zone < 5 ? 3 : 2,
-    Math.ceil(8 + (km * 1000) / (46 + zone * 1.5)),
-    90 + zone * 25,
-    6 + Math.floor(zone * 0.55),
+    Math.ceil(8 + (km * 1000) / (52 + zone * 1.65)),
+    Math.round(km * (32 + zone * 2)),
+    Math.ceil(km * 1.85),
     1,
   ][kind]
   const goal = [
@@ -209,6 +223,7 @@ export function route(id) {
     slope,
     height,
     length,
+    metresLeft,
     km,
     target,
     goal,

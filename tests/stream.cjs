@@ -1,0 +1,109 @@
+// Build a test-only scene using the actual renderer and physics, without a
+// running frame clock. Advance exactly to an impact and inspect the road cache.
+const { chromium } = require('playwright')
+const { build } = require('esbuild')
+const { gzipSync } = require('node:zlib')
+const fs = require('node:fs')
+const assert = require('node:assert/strict')
+;(async () => {
+  const code = (
+    await build({
+      stdin: {
+        contents: `
+    import * as T from 'three'
+    import {Race,setStage,stage} from './src/race.js'
+    import {world,trackPos,disposeTrack} from './src/world.js'
+    import {cars} from './src/cars.js'
+    import {effects} from './src/effects.js'
+    window.testTrack=async function(){
+      const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+      renderer.setSize(960,480)
+      document.body.style.margin=0
+      document.body.appendChild(renderer.domElement)
+      const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,2,.08,1500)
+      scene.add(new T.HemisphereLight(0xffeeee,0x927bbb,1.6))
+      const sun=new T.DirectionalLight(0xffdbab,2.75)
+      sun.position.set(42,24,16);scene.add(sun)
+      const fleet=await cars(scene)
+      const spray=effects(scene,camera)
+      let maxSections=0,checks=0
+      for(const level of [49,32,21,0]){
+        setStage(level)
+        const group=new T.Group()
+        scene.add(group)
+        const draw=world(group)
+        scene.fog=group.fog
+        const r=new Race()
+        // Visit the finish and then reverse to the start, as on a retry.
+        const positions=Array.from({length:Math.ceil(stage.length/128)},(_,i)=>i*128)
+        for(const s of [...positions,stage.length,0]){
+          draw(camera,s,0,s%3===0?640:380,r)
+          const roads=group.children.flatMap(c=>c.children.filter(o=>o.material?.uniforms?.surfaceMap))
+          maxSections=Math.max(maxSections,roads.length)
+          if(!roads.some(o=>{
+             const uv=o.geometry.attributes.uv
+             return uv.getY(0)<=s&&uv.getY(uv.count-1)>=s
+          }))throw new Error('missing road section at '+s)
+          checks++
+        }
+        if(level){disposeTrack(group);continue}
+        Object.assign(r,{s:58,v:59})
+        r.bots.length=1
+        Object.assign(r.bots[0],{s:62.54,x:1.3,base:1.3-Math.sin(62.54*.014),v:36})
+        for(let j=0;j<16;j++){
+          r.step(1/60,{gas:true,boost:true})
+          spray(r,1/60,true)
+        }
+        const b=r.bots[0]
+        for(let i=0;i<fleet.length;i++)fleet[i](i?b:r,1/60,i<2,false,i?b.s-r.s:0)
+        camera.position.copy(trackPos(r.s-9,1,3.55))
+        camera.lookAt(trackPos(r.s+5,2,1.4))
+        draw(camera,r.s,r.time,480,r)
+        renderer.render(scene,camera)
+        return {maxSections,checks,takedowns:r.takedowns,rank:r.rank,spin:b.stun}
+      }
+    }`,
+        resolveDir: process.cwd(),
+      },
+      loader: { '.webp': 'dataurl', '.jpg': 'dataurl' },
+      bundle: true,
+      write: false,
+      plugins: [
+        {
+          name: 'models',
+          setup(ctx) {
+            ctx.onLoad({ filter: /\.glb$/ }, ({ path }) => ({
+              loader: 'binary',
+              contents: gzipSync(fs.readFileSync(path)),
+            }))
+          },
+        },
+      ],
+    })
+  ).outputFiles[0].text
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader'],
+  })
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 960, height: 480 },
+    })
+    const errors = []
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text())
+    })
+    await page.addScriptTag({ content: code })
+    const stats = await page.evaluate(() => window.testTrack())
+    console.log(stats)
+    assert.ok(stats.maxSections <= 7 && stats.checks > 150)
+    assert.ok(stats.takedowns === 1 && stats.rank === 1 && stats.spin > 1)
+    await page.screenshot({ path: 'test-output/takedown.png' })
+    assert.deepEqual(errors, [])
+  } finally {
+    await browser.close()
+  }
+})().catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})

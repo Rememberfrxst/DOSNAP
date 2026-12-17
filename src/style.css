@@ -14,7 +14,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 :root {
-  --acid: #dcff34;
+  --acid: #ffcc64;
   --pad: max(5vw, env(safe-area-inset-left));
   --big: italic 800 1em/0.85 Race, sans-serif;
 }
@@ -230,7 +230,7 @@ em {
   color: #11131e;
   justify-content: space-between;
   background: var(--acid);
-  transform: skew(-11deg);
+  border-radius: 9px;
   font-size: clamp(21px, 3.5vh, 40px);
   width: 10.4em;
   padding: 0 0.95em;
@@ -244,7 +244,7 @@ em {
 }
 .primary:hover {
   background: white;
-  transform: skew(-11deg) translateX(4px);
+  transform: translateX(3px);
 }
 footer {
   bottom: 5.5vh;
@@ -314,7 +314,7 @@ kbd {
 #nitro {
   background: var(--acid);
   height: 100%;
-  box-shadow: 0 0 12px #dfff4859;
+  box-shadow: none;
 }
 .speed {
   bottom: 6%;
@@ -525,7 +525,7 @@ kbd {
     height: var(--thumb);
     flex-direction: column;
     gap: 2px;
-    background: linear-gradient(145deg, #24253ccc, #0b0e20bf);
+    background: #0a101dde;
     border: 1.5px solid #ffffff8a;
     box-shadow:
       0 3px 9px #0004,

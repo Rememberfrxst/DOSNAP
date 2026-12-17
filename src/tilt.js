@@ -97,7 +97,9 @@ export function createTilt(prefs, save) {
     if (status)
       status.textContent = denied ? 'Motion denied · use arrows' : value
     const button = document.getElementById('recenter')
-    button.querySelector('span').textContent = ok ? 'CENTER' : 'ARROWS'
+    const label = button.querySelector('span')
+    const nextLabel = ok ? 'CENTER' : 'ARROWS'
+    if (label.textContent !== nextLabel) label.textContent = nextLabel
     if (ok)
       button.querySelector('svg').style.transform =
         'rotate(' + axis * 110 + 'deg)'
