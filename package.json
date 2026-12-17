@@ -5,7 +5,8 @@
   "scripts": {
     "test": "npm run build && node tests/race.mjs && node tests/render.cjs",
     "build": "node build.mjs",
-    "model": "blender -b --python art/forge.py"
+    "model": "blender -b --python art/forge.py",
+    "mobile-test": "npm run build && node tests/mobile.cjs"
   },
   "repository": {
     "type": "git",
@@ -22,6 +23,7 @@
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
     "esbuild": "^0.25.10",
+    "fflate": "^0.8.2",
     "three": "^0.180.0"
   },
   "devDependencies": {

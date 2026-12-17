@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>DOSNAP • Redline Coast</title>
+<meta name="theme-color" content="#121124"><meta name="mobile-web-app-capable" content="yes"><title>DOSNAP • Redline Coast</title>
 <style>/*CSS*/</style>
 </head>
 <body data-mode="loading">
@@ -10,6 +10,7 @@
 <div class="vignette"></div><div id="impact"></div>
 <header><div class="brand"><i></i><i></i><i></i>DOSNAP</div>
 <div class="tools">
+<button id="quality" aria-label="Graphics mode. Tap to cycle Auto, Eco and HD"><svg viewBox="0 0 24 24"><path d="M4 18V13M10 18V9M16 18V4" stroke-width="4"/></svg><span>AUTO</span></button>
 <button id="sound" aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="on" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path class="off" d="M16 10L21 15M16 15L21 10"/></svg></button>
 <button id="full" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
 <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5V19M16 5V19"/></svg></button>
@@ -31,7 +32,16 @@
 <div class="progress"><div id="bar"></div></div>
 <div class="speed"><div><strong id="speed">000</strong> KM/H</div><div class="tank"><div id="nitro"></div></div><small>NITRO</small></div>
 <div id="notice"></div>
-<div id="touch"><div><button data-key="left">❮</button><button data-key="right">❯</button></div><div><button data-key="brake">BRAKE</button><button data-key="drift">DRIFT</button><button data-key="boost">N₂O</button></div></div>
+<div id="touch">
+<div class="steering">
+<button data-key="left" aria-label="Steer left"><svg viewBox="0 0 32 32"><path d="M21 5L10 16L21 27"/></svg></button>
+<button data-key="right" aria-label="Steer right"><svg viewBox="0 0 32 32"><path d="M11 5L22 16L11 27"/></svg></button>
+</div>
+<div class="pedals">
+<button data-key="brake">BRAKE</button>
+<button data-key="drift"><svg viewBox="0 0 28 24"><path d="M10 2Q22 8 10 13Q2 16 9 22M18 2Q30 8 18 13Q10 16 17 22"/></svg>DRIFT</button>
+<button data-key="boost" aria-label="Nitro"><svg viewBox="0 0 28 24"><path d="M15 1L6 14H13L11 23L22 9H15Z" fill="currentColor"/></svg>NITRO</button>
+</div></div>
 </section>
 <div id="count"></div>
 <div id="overlay"><div><div class="tag">REDLINE COAST</div><h2 id="title"></h2><p id="summary"></p>

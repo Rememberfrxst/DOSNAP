@@ -1,0 +1,72 @@
+package com.dosnap.redlinecoast;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+public final class MainActivity extends Activity {
+    private WebView game;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        game = new WebView(this);
+        game.setBackgroundColor(0xff15152a);
+        WebSettings settings = game.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setBlockNetworkLoads(true);
+        settings.setSupportZoom(false);
+        settings.setTextZoom(100);
+        game.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return true;
+            }
+        });
+        setContentView(game);
+        game.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
+    }
+
+    @Override public void onBackPressed() {
+        game.evaluateJavascript(
+            "(function(){var m=document.body.dataset.mode;" +
+            "if(m==='run')document.getElementById('pause').click();" +
+            "else if(m==='pause'||m==='finish'||m==='count')document.getElementById('home').click();" +
+            "else return false;return true})()", new android.webkit.ValueCallback<String>() {
+                @Override public void onReceiveValue(String value) {
+                    if (!"true".equals(value)) finish();
+                }
+            });
+    }
+
+    @Override protected void onPause() {
+        game.evaluateJavascript("window.dispatchEvent(new Event('blur'))",null);
+        game.onPause();
+        super.onPause();
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        game.onResume();
+    }
+    @Override protected void onDestroy() {
+        game.destroy();
+        super.onDestroy();
+    }
+}

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { gunzipSync } from 'fflate'
 import model from '../art/vela.glb'
 import { texture, plane, trackPos } from './world.js'
 import { heading, grade } from './race.js'
@@ -84,10 +85,7 @@ export function initPads(scene, pads) {
   return group
 }
 export async function cars(scene) {
-  const design = await new GLTFLoader().parseAsync(
-    Uint8Array.from(atob(model.split(',')[1]), (c) => c.charCodeAt(0)).buffer,
-    '',
-  )
+  const design = await new GLTFLoader().parseAsync(gunzipSync(model).buffer, '')
   return [0xff3804, 0x2c80ff, 0xe7ecff, 0xb230fe, 0x1adca6].map((color, id) => {
     const car = design.scene.clone()
     const wheels = []
@@ -118,6 +116,9 @@ export async function cars(scene) {
             color: name === 'white' ? 0xffffff : 0xff2841,
           })
     })
+    // Distant rivals share a small silhouette mesh instead of four detailed wheels.
+    const far = id ? distantCar(color) : null
+    if (far) scene.add(far)
     scene.add(car)
     const ground = plane(shadow, 4.45, 7.85, car, 0, 0.059, 0, true)
     ground.renderOrder = -2
@@ -143,7 +144,16 @@ export async function cars(scene) {
         jets.push(flame, core)
       }
     }
-    return (state, dt, visible, braking) => {
+    return (state, dt, visible, braking, distance = 0) => {
+      if (far) {
+        far.visible = visible && distance > 32
+        if (far.visible) {
+          far.position.copy(trackPos(state.s, state.x, 0.02))
+          far.rotation.set(grade(state.s), heading(state.s), 0, 'YXZ')
+          car.visible = false
+          return
+        }
+      }
       car.visible = visible
       if (!visible) return
       const { s, x, v, vx = 0, drift, boost } = state
@@ -162,4 +172,21 @@ export async function cars(scene) {
       }
     }
   })
+}
+
+function distantCar(color) {
+  const group = new T.Group()
+  const box = new T.BoxGeometry()
+  function part(w, h, d, y, z, c) {
+    const mesh = new T.Mesh(box, new T.MeshBasicMaterial({ color: c }))
+    mesh.scale.set(w, h, d)
+    mesh.position.set(0, y, z)
+    group.add(mesh)
+  }
+  part(2.09, 0.67, 4.38, 0.61, 0, color)
+  part(1.52, 0.41, 2.15, 1.12, 0.25, 0x231f35)
+  part(2.13, 0.42, 4.49, 0.26, 0, 0x11101d)
+  part(1.9, 0.09, 0.1, 0.75, 2.19, 0xff2746)
+  part(2.16, 0.07, 0.22, 1.08, 2, 0x232237)
+  return group
 }

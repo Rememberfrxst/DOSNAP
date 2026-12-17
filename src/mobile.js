@@ -1,0 +1,110 @@
+// Mobile budgets limit the back buffer independently of CSS and device DPR.
+export const profiles = {
+  AUTO: { pixels: 1000000, fps: 60, distance: 480, scale: 2 },
+  ECO: { pixels: 490000, fps: 30, distance: 380, scale: 1.35 },
+  HD: { pixels: 1850000, fps: 60, distance: 640, scale: 2.6 },
+}
+export const phone = matchMedia('(pointer:coarse),(max-width:810px)')
+const desktop = { pixels: 2800000, fps: Infinity, distance: 640, scale: 1.65 }
+
+export function display(renderer, cam) {
+  let name = 'AUTO',
+    quality,
+    cap,
+    samples = 0,
+    elapsed = 0,
+    good = 0
+  try {
+    if (Object.hasOwn(profiles, localStorage.graphics))
+      name = localStorage.graphics
+  } catch {}
+  const button = document.getElementById('quality')
+  function resize() {
+    quality = phone.matches ? profiles[name] : desktop
+    button.querySelector('span').textContent = name
+    cap = Math.min(
+      devicePixelRatio,
+      quality.scale,
+      Math.sqrt(quality.pixels / (innerWidth * innerHeight)),
+    )
+    renderer.setPixelRatio(cap)
+    renderer.setSize(innerWidth, innerHeight, false)
+    cam.aspect = innerWidth / innerHeight
+    samples = elapsed = good = 0
+  }
+  button.onclick = () => {
+    const modes = Object.keys(profiles)
+    name = modes[(modes.indexOf(name) + 1) % modes.length]
+    try {
+      localStorage.graphics = name
+    } catch {}
+    resize()
+  }
+  addEventListener('resize', resize)
+  phone.addEventListener('change', resize)
+  resize()
+  return {
+    get quality() {
+      return quality
+    },
+    sample(dt) {
+      elapsed += dt
+      samples++
+      if (elapsed < 1.25) return
+      const avg = elapsed / samples
+      const goal = quality.fps === 30 ? 1 / 30 : 1 / 60
+      const ratio = renderer.getPixelRatio()
+      const floor = Math.min(cap, Math.max(0.65, cap * 0.5))
+      good = avg < goal * 1.09 ? good + 1 : 0
+      if (avg > goal * 1.38 && ratio > floor)
+        renderer.setPixelRatio(Math.max(floor, ratio * 0.82))
+      else if (good >= 3 && ratio < cap) {
+        renderer.setPixelRatio(Math.min(cap, ratio * 1.1))
+        good = 0
+      }
+      elapsed = samples = 0
+    },
+  }
+}
+
+// A thumb can slide directly between steering buttons. Other fingers stay held.
+export function touchControls() {
+  const active = new Map()
+  const buttons = [...document.querySelectorAll('[data-key]')]
+  function paint() {
+    for (const b of buttons)
+      b.classList.toggle('active', [...active.values()].includes(b.dataset.key))
+  }
+  function drop(e) {
+    if (active.delete(e.pointerId)) paint()
+  }
+  for (const b of buttons) {
+    b.onpointerdown = (e) => {
+      e.preventDefault()
+      b.setPointerCapture(e.pointerId)
+      active.set(e.pointerId, b.dataset.key)
+      paint()
+    }
+    b.onpointermove = (e) => {
+      if (!active.has(e.pointerId)) return
+      const next = document
+        .elementFromPoint(e.clientX, e.clientY)
+        ?.closest('[data-key]')
+      const key =
+        next?.parentElement === b.parentElement ? next.dataset.key : null
+      if (key !== active.get(e.pointerId)) {
+        active.set(e.pointerId, key)
+        paint()
+      }
+    }
+    b.onpointerup = b.onpointercancel = b.onlostpointercapture = drop
+    b.oncontextmenu = (e) => e.preventDefault()
+  }
+  return {
+    clear() {
+      active.clear()
+      paint()
+    },
+    values: () => active.values(),
+  }
+}

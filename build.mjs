@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib'
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync } from 'node:fs'
 const read = (f) => readFileSync(f, 'utf8')
@@ -6,7 +7,17 @@ const code = await build({
   bundle: true,
   minify: true,
   write: false,
-  loader: { '.glb': 'dataurl' },
+  plugins: [
+    {
+      name: 'car-compression',
+      setup(ctx) {
+        ctx.onLoad({ filter: /\.glb$/ }, ({ path }) => ({
+          loader: 'binary',
+          contents: gzipSync(readFileSync(path), { level: 9 }),
+        }))
+      },
+    },
+  ],
 })
 let html = read('src/index.html')
   .replace('/*CSS*/', () => read('src/style.css'))
@@ -25,7 +36,12 @@ html = html.replace(
         '.woff2',
     ).toString('base64'),
 )
-const licenses = ['three', '@fontsource/barlow', '@fontsource/barlow-condensed']
+const licenses = [
+  'three',
+  'fflate',
+  '@fontsource/barlow',
+  '@fontsource/barlow-condensed',
+]
   .map((pkg) => read('node_modules/' + pkg + '/LICENSE'))
   .join('\n')
 writeFileSync('index.html', html + '\n<!--\n' + licenses + '\n-->')

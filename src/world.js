@@ -127,6 +127,9 @@ export function world(scene) {
     shader(seaCode, uniforms),
   )
   sea.rotation.x = -PI / 2
+  // Let opaque geometry populate the depth buffer before shading the horizon.
+  sky.renderOrder = 2
+  sea.renderOrder = 1
   scene.add(sky, sea)
   const roadMat = shader(roadCode, uniforms)
   const cube = new T.BoxGeometry(),
@@ -297,9 +300,25 @@ export function world(scene) {
         const s = start + rand() * 160,
           side = rand() > 0.6 ? 1 : -1,
           H = 10 + rand() * 13
+        const base = trackPos(s, side * (15 + rand() * 8), -1)
+        // Anchor each palm in a raised embankment that reaches below sea level.
+        add(
+          structure,
+          base.clone().add(new T.Vector3(0, -13, 0)),
+          [7, 26, 12],
+          0x44384e,
+          heading(s),
+        )
+        add(
+          structure,
+          base.clone().add(new T.Vector3(0, 0.12, 0)),
+          [7.1, 0.34, 12.1],
+          0x514453,
+          heading(s),
+        )
         add(
           palmMat,
-          trackPos(s, side * (14 + rand() * 12), H / 2 - 2),
+          base.clone().add(new T.Vector3(0, H / 2 - 0.55, 0)),
           [H, H, 1],
           0xffffff,
           heading(s) + rand() - 0.5,
@@ -372,15 +391,18 @@ export function world(scene) {
     }
   }
   // Waterfront district across the starting bay
+  const district = new T.InstancedMesh(cube, towers, 26)
+  const tower = new T.Object3D()
   for (let i = 0; i < 26; i++) {
     const w = 7 + rand() * 12,
       h = 17 + rand() ** 3 * 48
-    const tower = new T.Mesh(cube, towers)
     tower.scale.set(w, h, w)
     tower.position.set(173 + rand() * 44, h / 2, 42 - i * 5)
     tower.rotation.y = rand() * 0.65
-    chunks[1].group.add(tower)
+    tower.updateMatrix()
+    district.setMatrixAt(i, tower.matrix)
   }
+  chunks[1].group.add(district)
   const banner = texture(1024, 128, (c) => {
     c.fillStyle = '#111020'
     c.fillRect(0, 0, 1024, 128)
@@ -404,11 +426,11 @@ export function world(scene) {
     pole.position.set(side * 10.6, 3.5, 0)
     end.add(pole)
   }
-  return (cam, s, time) => {
+  return (cam, s, time, distance) => {
     sky.position.copy(cam.position)
     sea.position.z = -s
     uniforms.time.value = time
     for (let c of chunks)
-      c.group.visible = c.start > s - 420 && c.start < s + 640
+      c.group.visible = c.start > s - 420 && c.start < s + distance
   }
 }

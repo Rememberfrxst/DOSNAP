@@ -1,3 +1,4 @@
+import { phone as mobile, display, touchControls } from './mobile.js'
 import * as T from 'three'
 import { Race, finish, clamp, heading, grade } from './race.js'
 import { world, trackPos } from './world.js'
@@ -6,6 +7,7 @@ import { cars, initPads } from './cars.js'
 
 const $ = (id) => document.getElementById(id),
   body = document.body
+let resetClock = false
 const keys = {
   KeyW: 'gas',
   ArrowUp: 'gas',
@@ -20,8 +22,8 @@ const keys = {
   ShiftRight: 'boost',
 }
 const pressed = new Set(),
-  touch = new Map()
-const mobile = matchMedia('(pointer:coarse),(max-width:810px)')
+  touch = touchControls()
+
 let audio,
   engine,
   volume,
@@ -73,6 +75,7 @@ try {
   best = Number(localStorage.redlineBest) || 0
 } catch {}
 function change(next) {
+  resetClock = true
   mode = body.dataset.mode = next
   if (['pause', 'finish', 'menu'].includes(next)) {
     pressed.clear()
@@ -93,6 +96,7 @@ function start() {
 }
 function pause() {
   if (mode === 'pause') {
+    unlock()
     change('run')
     return
   }
@@ -145,7 +149,11 @@ $('sound').onclick = () => {
   motor()
   beep(680)
 }
-if (!document.fullscreenEnabled) $('full').style.display = 'none'
+if (
+  !document.fullscreenEnabled ||
+  location.href.startsWith('file:///android_asset/')
+)
+  $('full').style.display = 'none'
 $('full').onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
@@ -164,22 +172,21 @@ addEventListener('keydown', (e) => {
   }
 })
 addEventListener('keyup', (e) => pressed.delete(e.code))
-addEventListener('blur', () => {
+function suspend() {
   pressed.clear()
+  touch.clear()
   if (mode === 'run') pause()
-})
-for (const b of document.querySelectorAll('[data-key]')) {
-  b.onpointerdown = (e) => {
-    b.setPointerCapture(e.pointerId)
-    touch.set(e.pointerId, b.dataset.key)
-    b.classList.add('active')
-  }
-  b.onlostpointercapture = (e) => {
-    touch.delete(e.pointerId)
-    b.classList.remove('active')
-  }
-  b.oncontextmenu = (e) => e.preventDefault()
+  if (mode === 'count') change('menu')
 }
+addEventListener('blur', suspend)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    suspend()
+    audio?.suspend()
+  }
+})
+addEventListener('pagehide', suspend)
+addEventListener('orientationchange', () => touch.clear())
 function input() {
   const controls = {
     gas: mobile.matches,
@@ -196,9 +203,9 @@ function input() {
 async function init() {
   const renderer = new T.WebGLRenderer({
     canvas: $('race'),
-    antialias: true,
+    antialias: !mobile.matches,
     alpha: false,
-    powerPreference: 'high-performance',
+    powerPreference: mobile.matches ? 'default' : 'high-performance',
   })
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(44, 1, 0.08, 1500)
@@ -213,47 +220,43 @@ async function init() {
   const scenery = world(scene),
     fleet = await cars(scene),
     pads = initPads(scene, race.pads)
-  function resize() {
-    renderer.setPixelRatio(
-      Math.min(
-        devicePixelRatio,
-        1.65,
-        Math.sqrt(
-          (mobile.matches ? 1400000 : 2800000) / (innerWidth * innerHeight),
-        ),
-      ),
-    )
-    renderer.setSize(innerWidth, innerHeight)
-    cam.aspect = innerWidth / innerHeight
+  const screenProfile = display(renderer, cam)
+  const redraw = () => {
+    if (mode === 'pause' || mode === 'finish') {
+      cam.updateProjectionMatrix()
+      renderer.render(scene, cam)
+    }
   }
-  addEventListener('resize', resize)
-  resize()
+  addEventListener('resize', redraw)
+  $('race').addEventListener('webglcontextlost', suspend)
+  $('race').addEventListener('webglcontextrestored', redraw)
   change('menu')
   let last = performance.now(),
     t = 0,
-    slow = 0,
-    fast = 0
+    due = 0,
+    lastMode = '',
+    lastHud = -1
+  // Reset the scheduler when returning from a suspended frame.
+  addEventListener('focus', () => {
+    last = performance.now()
+    due = last
+  })
   function update(now) {
+    if (document.hidden || mode === 'pause' || mode === 'finish') return
+    const quality = screenProfile.quality
+    const fps = mode === 'menu' && mobile.matches ? 20 : quality.fps
+    if (lastMode === mode && now < due - 1) return
+    if (lastMode !== mode || resetClock) {
+      last = now
+      due = now
+      lastMode = mode
+      resetClock = false
+    }
+    const period = 1000 / fps
+    due = Math.max(due + period, now + period * 0.5)
     const dt = clamp((now - last) / 1000, 0, 0.14)
     last = now
-    if (mode === 'pause' || mode === 'finish') {
-      renderer.render(scene, cam)
-      return
-    }
-    // Lower internal resolution when the device misses its frame budget.
-    if (mode === 'run') {
-      slow = dt > 0.033 ? slow + 1 : 0
-      fast = dt < 0.019 ? fast + 1 : 0
-      const ratio = renderer.getPixelRatio()
-      if (slow > 24 && ratio > 0.65) {
-        renderer.setPixelRatio(Math.max(0.65, ratio * 0.8))
-        slow = 0
-      }
-      if (fast > 150 && ratio < 1) {
-        renderer.setPixelRatio(Math.min(1, ratio + 0.1))
-        fast = 0
-      }
-    }
+    if (mode === 'run') screenProfile.sample(dt)
     const controls = input()
     t += dt
     if (mode === 'count') {
@@ -277,7 +280,13 @@ async function init() {
       portrait = cam.aspect <= 1
     fleet[0](race, dt, true, controls.brake || drift)
     race.bots.forEach((b, i) =>
-      fleet[i + 1](b, dt, !menu && b.s > s - 12 && b.s < s + 295, false),
+      fleet[i + 1](
+        b,
+        dt,
+        !menu && b.s > s - 12 && b.s < s + 295,
+        false,
+        b.s - s,
+      ),
     )
     pads.children.forEach((m, i) => {
       const p = race.pads[i]
@@ -316,34 +325,39 @@ async function init() {
       cam.position.x += hit * (Math.random() - 0.5) * 0.4
       cam.lookAt(trackPos(s + 12, x * 0.82, 1.09))
       cam.rotateZ(-vx * 0.0029)
-      $('pos').textContent = rank
-      $('time').textContent = clock(time)
-      $('speed').textContent = Math.round(v * 3.6)
-        .toString()
-        .padStart(3, '0')
-      $('nitro').style.width = charge + '%'
-      $('bar').style.width = (s / finish) * 100 + '%'
-      $('notice').textContent =
-        mode === 'count'
-          ? ''
-          : time < 0.8
-            ? 'GO!'
-            : flash
-              ? 'NITRO +36'
-              : hit
-                ? 'IMPACT'
-                : drift
-                  ? 'DRIFT'
-                  : boost
-                    ? 'NITRO'
-                    : v < 1
-                      ? 'HOLD W TO ACCELERATE'
-                      : ''
-      $('impact').style.opacity = hit * 1.44
+      if (now - lastHud > 45 || mode === 'finish' || time === 0) {
+        lastHud = now
+        $('pos').textContent = rank
+        $('time').textContent = clock(time)
+        $('speed').textContent = Math.round(v * 3.6)
+          .toString()
+          .padStart(3, '0')
+        $('nitro').style.width = charge + '%'
+        $('bar').style.width = (s / finish) * 100 + '%'
+        $('notice').textContent =
+          mode === 'count'
+            ? ''
+            : time < 0.8
+              ? 'GO!'
+              : flash
+                ? 'NITRO +36'
+                : hit
+                  ? 'IMPACT'
+                  : drift
+                    ? 'DRIFT'
+                    : boost
+                      ? 'NITRO'
+                      : v < 1
+                        ? mobile.matches
+                          ? 'RELEASE BRAKE'
+                          : 'HOLD W TO ACCELERATE'
+                        : ''
+        $('impact').style.opacity = hit * 1.44
+      }
     }
     cam.updateProjectionMatrix()
     fx(race, dt, mode === 'run')
-    scenery(cam, s, t)
+    scenery(cam, s, t, quality.distance)
     renderer.render(scene, cam)
   }
   renderer.setAnimationLoop(update)
