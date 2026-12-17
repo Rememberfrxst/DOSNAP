@@ -196,6 +196,7 @@ export async function cars(scene) {
         jets.push(flame, core)
       }
     }
+    let appliedColor
     return (state, dt, visible, braking, distance = 0, paintColor = color) => {
       if (far) {
         far.visible = visible && distance > 26 && !state.stun
@@ -214,7 +215,10 @@ export async function cars(scene) {
       car.visible = visible
       if (!visible) return
       const { s, x, v, vx = 0, drift, boost } = state
-      for (const paint of paints) paint.color.set(paintColor)
+      if (appliedColor !== paintColor) {
+        for (const paint of paints) paint.color.set(paintColor)
+        appliedColor = paintColor
+      }
       car.position.copy(trackPos(s, x, 0.019))
       const since = state.stun ? 2.1 - state.stun : 0
       const flight = Math.min(1, since / 0.81)
@@ -260,6 +264,7 @@ export async function cars(scene) {
         lamp.material.opacity = state.stun ? 0.2 : braking ? 1 : 0.53
       for (let jet of jets) {
         jet.visible = !!boost
+        if (!boost) continue
         jet.scale.y =
           1.03 +
           Math.sin(state.time * 67) * 0.18 +

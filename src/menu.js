@@ -7,7 +7,8 @@ const defaults = {
   paint: models.map(() => null),
   auto: false,
   steering: 'Buttons',
-  range: 24,
+  range: 15,
+  tiltResponse: 'Direct',
   centres: {},
   side: 'Left',
   sensitivity: 100,
@@ -31,9 +32,14 @@ const defaults = {
 const fresh = () => JSON.parse(JSON.stringify(defaults))
 export const prefs = fresh()
 try {
-  if (localStorage.redline4)
-    Object.assign(prefs, JSON.parse(localStorage.redline4))
-  else if (localStorage.redline3) {
+  if (localStorage.redline5)
+    Object.assign(prefs, JSON.parse(localStorage.redline5))
+  else if (localStorage.redline4) {
+    const previous = JSON.parse(localStorage.redline4)
+    Object.assign(prefs, previous)
+    // Adopt the quicker default only for the old stock steering range.
+    if (previous.range === 24) prefs.range = defaults.range
+  } else if (localStorage.redline3) {
     Object.assign(prefs, JSON.parse(localStorage.redline3))
     // Longer courses get fresh time trials. Keep the previous records intact in redline3.
     for (const rec of Object.values(prefs.records)) delete rec.time
@@ -46,7 +52,7 @@ try {
 } catch {}
 export function save() {
   try {
-    localStorage.redline4 = JSON.stringify(prefs)
+    localStorage.redline5 = JSON.stringify(prefs)
   } catch {}
 }
 export const idLabel = (n) => String(n + 1).padStart(2, '0')
@@ -252,7 +258,12 @@ export function menu(actions) {
         <svg viewBox="0 0 34 30"><rect x="6" y="8" width="22" height="14" rx="3" transform="rotate(-18 17 15)"/><path d="M3 10Q5 3 14 3M20 27Q29 27 31 20"/></svg>Phone Tilt</button></div>` +
         (prefs.steering === 'Tilt'
           ? `<div class="calibrate"><div>Hold steady, then set center<br><span id="tiltStatus">Listening…</span></div><button id="zeroTilt">Set center</button></div>` +
-            slider('range', 'Full tilt at', 12, 42)
+            choice('tiltResponse', 'Tilt response', [
+              ['Direct', 'Direct · fastest'],
+              ['Balanced', 'Balanced'],
+              ['Smooth', 'Smooth'],
+            ]) +
+            slider('range', 'Full tilt at', 8, 42)
           : '') +
         slider('sensitivity', 'Steering sensitivity', 50, 150) +
         slider('assist', 'Steering damping', 0, 100) +

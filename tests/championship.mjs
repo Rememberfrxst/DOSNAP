@@ -13,6 +13,7 @@ import { levels, models, passed } from '../src/stages.js'
 assert.equal(levels.length, 50)
 assert.equal(models.length, 7)
 const signatures = new Set()
+const tilt = process.argv.includes('--tilt')
 let wins = 0,
   failures = []
 // Test-only controller. Aim for the next bottle or a changing line on drift runs.
@@ -34,7 +35,7 @@ function driver(r) {
     -1,
     1,
   )
-  return { axis, gas: true, boost: r.charge > 10 && !drift, drift: slide }
+  return { axis, tilt, gas: true, boost: r.charge > 10 && !drift, drift: slide }
 }
 for (let id = 0; id < levels.length; id++) {
   setStage(id)

@@ -1,3 +1,11 @@
+import homes from '../art/homes.webp'
+import shops from '../art/highstreet.webp'
+import offices from '../art/avenue.webp'
+import evening from '../art/afterdark.webp'
+import roofTiles from '../art/clay_roof_tiles_02.webp'
+import lawn from '../art/leafy_grass.webp'
+import concrete from '../art/concrete_pavement.webp'
+import canopy from '../art/sycamore.webp'
 import * as T from 'three'
 import { heading, stage } from './race.js'
 
@@ -19,8 +27,78 @@ export function districts({
   const leafy = town || village,
     metro = ny || land === 'city'
   if (!leafy && !metro) return null
-  const leafGeo = new T.IcosahedronGeometry(1, 1)
-  const leaf = new T.MeshLambertMaterial({ flatShading: true })
+  // Decode only this route's atlas. disposeTrack releases its GPU resources.
+  const loader = new T.TextureLoader()
+  function surface(image, x = 1, y = 1) {
+    const map = loader.load(image)
+    map.colorSpace = T.SRGBColorSpace
+    if (x !== 1 || y !== 1) {
+      map.wrapS = map.wrapT = T.RepeatWrapping
+      map.repeat.set(x, y)
+    }
+    map.anisotropy = 4
+    return map
+  }
+  const leaf = new T.MeshBasicMaterial({
+    map: surface(canopy),
+    alphaTest: 0.4,
+    side: T.DoubleSide,
+  })
+  const ground = new T.MeshLambertMaterial({
+    map: village ? surface(lawn, 6, 2) : surface(concrete, 7, 2),
+  })
+  const tiles = leafy
+    ? new T.MeshLambertMaterial({ map: surface(roofTiles, 2, 4) })
+    : null
+  const fronts = new T.MeshBasicMaterial({
+    map: surface(village ? homes : town ? shops : dark ? evening : offices),
+  })
+  // Instance R/G select a quadrant of the atlas. B sets individual exposure.
+  // Bake shadows and glazing details once instead of drawing every window.
+  fronts.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <uv_vertex>',
+        `
+      #include <uv_vertex>
+      vMapUv=(.006+vMapUv*.988+instanceColor.rg)*.5;
+    `,
+      )
+      .replace(
+        '#include <color_vertex>',
+        `
+      float sideShade=.73+.27*max(normal.z,0.)-.18*normal.x;
+      float ambient=.72+.28*smoothstep(0.,.45,uv.y);
+      vColor=vec3(sideShade*ambient*instanceColor.b);
+    `,
+      )
+  }
+  const exposure = dark
+    ? 0.93
+    : sky === 'rain'
+      ? 0.72
+      : sky === 'gold'
+        ? 1.17
+        : 1.08
+  const facade = (style) =>
+    new T.Color(style % 2, 1 - (style >> 1), exposure * (0.86 + 0.24 * rand()))
+  const shadeMap = texture(128, 128, (c) => {
+    const g = c.createRadialGradient(64, 64, 1, 64, 64, 64)
+    g.addColorStop(0, '#161324b0')
+    g.addColorStop(0.6, '#16132480')
+    g.addColorStop(1, '#16132400')
+    c.fillStyle = g
+    c.fillRect(0, 0, 128, 128)
+  })
+  const shade = new T.MeshBasicMaterial({
+    transparent: true,
+    map: shadeMap,
+    depthWrite: false,
+  })
+  const flat = new T.Quaternion().setFromAxisAngle(
+    new T.Vector3(1, 0, 0),
+    -Math.PI / 2,
+  )
   const plane = new T.PlaneGeometry()
   const gable = new T.Shape()
   gable.moveTo(-5.5, 0)
@@ -61,139 +139,41 @@ export function districts({
     }),
     side: T.DoubleSide,
   })
-  // Bake mullions, recessed windows and the retail floor once for the whole district.
-  const fronts = (village ? [0, 1] : [0, 1, 2, 3]).map((style) => {
-    const rows = metro ? 12 : town ? 4 : 2
-    const map = texture(512, metro ? 1024 : 512, (c, w, h) => {
-      const masonry = (
-        ny
-          ? ['#82888f', '#974d3b', '#d2c5aa', '#405772']
-          : ['#dfccb0', '#a77057', '#e8ad73', '#8baaa6']
-      )[style]
-      c.fillStyle = dark ? '#373240' : masonry
-      c.fillRect(0, 0, w, h)
-      const storey = h / rows
-      if (style === 1) {
-        c.fillStyle = '#221b2728'
-        for (let y = 0; y < h; y += 7) {
-          c.fillRect(0, y, w, 1)
-          for (let x = (y % 2) * 8; x < w; x += 16) c.fillRect(x, y, 1, 7)
-        }
-      }
-      const columns = metro ? [8, 10, 7, 5][style] : town ? 5 + style : 4
-      for (let j = 0; j < rows; j++) {
-        const y = j * storey
-        c.fillStyle = '#140f204a'
-        c.fillRect(0, y, w, 6)
-        c.fillStyle = '#fff1cf80'
-        c.fillRect(0, y + 6, w, 3)
-        for (let i = 0; i < columns; i++) {
-          const col = w / columns,
-            x = col * (i + 0.19),
-            width = col * 0.62,
-            top = y + storey * 0.22,
-            high = storey * 0.59
-          const lit = rand() < (dark ? 0.54 : 0.06)
-          c.fillStyle = '#181925'
-          c.fillRect(x - 4, top - 4, width + 8, high + 8)
-          const gradient = c.createLinearGradient(0, top, 0, top + high)
-          gradient.addColorStop(
-            0,
-            lit ? '#ffcb70' : dark ? '#26264a' : '#80a5b4',
-          )
-          gradient.addColorStop(1, lit ? '#ffedbd' : '#142134')
-          c.fillStyle = gradient
-          c.fillRect(x, top, width, high)
-          c.fillStyle = '#132039b0'
-          c.fillRect(x + width * 0.47, top, 3, high)
-          c.fillRect(x, top + high * 0.45, width, 4)
-          c.fillStyle = '#efe3ce'
-          c.fillRect(x - 6, top + high + 2, width + 12, 5)
-          if (village) {
-            c.fillStyle = style ? '#4b6046' : '#374566'
-            c.fillRect(x - 17, top, 13, high)
-            c.fillRect(x + width + 4, top, 13, high)
-          }
-        }
-      }
-      if (village) {
-        c.fillStyle = '#522f25'
-        c.fillRect(w * 0.42, h * 0.62, w * 0.16, h * 0.38)
-        c.fillStyle = '#ffcf74'
-        c.fillRect(w * 0.445, h * 0.67, w * 0.11, h * 0.11)
-      } else {
-        const y = h - storey
-        c.fillStyle = '#13273b'
-        c.fillRect(0, y, w, storey)
-        for (let i = 0; i < 11; i++) {
-          c.fillStyle = dark ? '#b69265' : i % 2 ? '#56808a' : '#446075'
-          c.fillRect(i * 47 + 2, y + storey * 0.26, 42, storey * 0.66)
-          c.fillStyle = '#ffe4a7'
-          c.fillRect(i * 47 + 4, y + storey * 0.31, 32, 3)
-        }
-        c.fillStyle = ['#145d51', '#a92d2c', '#15304a', '#995517'][style]
-        c.fillRect(0, y, w, storey * 0.3)
-        c.fillStyle = 'white'
-        c.textAlign = 'center'
-        c.font = 'bold ' + Math.floor(storey * 0.22) + 'px sans-serif'
-        c.fillText(
-          (ny
-            ? [
-                'G R A N D   H O T E L',
-                'N Y C    D E L I',
-                'P A R K    P L A Z A',
-                'T H E A T R E',
-              ]
-            : town
-              ? [
-                  'M A R K E T',
-                  'C O F F E E   &   P I E',
-                  'B O O K S',
-                  'B A K E R Y',
-                ]
-              : ['N E O N', 'A R C A D E', 'S T A T I O N', 'G A L L E R Y'])[
-            style
-          ],
-          256,
-          y + storey * 0.23,
-        )
-      }
-    })
-    map.anisotropy = 4
-    return new T.MeshBasicMaterial({ map })
-  })
   return function populate(start, add, beam) {
     function tree(s, x, h) {
-      beam(trackPos(s, x, -0.4), trackPos(s, x, h * 0.78), h * 0.057, 0x4d3524)
-      const tint = rand() > 0.55 ? 0x455d2a : 0x618148
-      for (let n = -1; n <= 1; n++) {
-        const radius = h * (0.25 + 0.07 * rand())
+      const angle = heading(s) + rand() * 0.7
+      const tint = dark ? 0x505466 : rand() > 0.55 ? 0xd2d999 : 0xacc398
+      for (let i = 0; i < 2; i++)
         add(
           leaf,
-          trackPos(
-            s + n * h * 0.13,
-            x + n * 0.58,
-            h * (0.84 - Math.abs(n) * 0.18),
-          ),
-          [radius, radius * 1.19, radius],
+          trackPos(s, x, h * 0.5 - 0.08),
+          [h * 0.85, h, 1],
           tint,
-          rand() * 6,
-          leafGeo,
+          angle + i * Math.PI * 0.5,
+          plane,
         )
-      }
+      add(
+        shade,
+        trackPos(s, x, 0.19),
+        [h * 0.88, h * 0.72, 1],
+        0xffffff,
+        flat,
+        plane,
+      )
     }
     for (const side of [-1, 1]) {
       // Flat pedestrian edge, green plots, and inset driveways.
       for (let j = 0; j < 160; j += 8) {
         const s = start + j
         add(
-          structure,
-          trackPos(s, side * 27, -5.97),
-          [32.5, 12, 10],
-          village ? 0x768841 : 0x928b82,
+          ground,
+          trackPos(s, side * 27, -5.92),
+          [32.5, 12, 9.25],
+          village ? 0xa1b877 : 0xdad4cb,
           heading(s),
         )
         if (village) {
+          if (j % 32 === 16) continue
           beam(
             trackPos(s, side * 12, 0.76),
             trackPos(s + 8, side * 12, 0.76),
@@ -212,27 +192,34 @@ export function districts({
       for (let j = 0; j < 160; j += spacing) {
         const s = start + j + spacing * 0.5
         const angle = heading(s)
+        // Place details in the same local frame as the wall even on bends.
+        function point(x, y, z) {
+          const base = trackPos(s, x * side, y)
+          base.z -= z * Math.cos(angle)
+          base.x -= z * Math.sin(angle)
+          return base
+        }
         const box = (m, x, y, z, w, h, d, col) =>
-          add(m, trackPos(s + z, x * side, y), [w, h, d], col, angle)
+          add(m, point(x, y, z), [w, h, d], col, angle)
         const style = village
-          ? Number(rand() > 0.5)
+          ? Math.floor(rand() * 4)
           : Math.abs(Math.trunc(s / spacing) + (side > 0 ? 1 : 2) + kind) % 4
         if (village) {
           tree(s - 10, side * (15 + rand() * 6), 6 + rand() * 5)
-          if (rand() < 0.22) continue
-          const x = 23 + rand() * 10,
+          if (rand() < 0.105) continue
+          const x = 20 + rand() * 6,
             h = 6 + rand() * 2,
-            roof = style ? 0x883a2a : 0x475168
-          box(fronts[style], x, h / 2 - 0.29, 0, 11, h, 12, 0xffffff)
+            roof = [0xb95736, 0x445472, 0x784435, 0x616866][style]
+          box(fronts, x, h / 2 - 0.29, 0, 11, h, 12, facade(style))
           for (const flank of [-1, 1]) {
             const q = new T.Quaternion().setFromEuler(
               new T.Euler(0, angle, -flank * 0.46, 'YXZ'),
             )
             add(
-              structure,
+              tiles,
               trackPos(s, x * side + flank * 3, h + 0.99),
               [7, 0.42, 13.1],
-              roof,
+              style % 2 ? 0x8ca4b1 : 0xffb89c,
               q,
             )
           }
@@ -245,21 +232,70 @@ export function districts({
             angle,
             peak,
           )
-          box(structure, x - 6, h * 0.44, 0, 1.55, 0.22, 4, roof)
+          // Covered entry with steps, white painted columns and garden path.
+          box(structure, x - 6.55, 3.03, 0, 2.52, 0.24, 4.6, roof)
+          box(brick, x - 6.62, 0.3, 0, 2.57, 0.47, 4.5, 0xe1c9af)
+          box(structure, x - 8, 0.21, 0, 0.51, 0.26, 3.48, 0xcabda9)
+          box(structure, (x + 3.6) / 2, 0.1, 0, x - 18.4, 0.11, 2.3, 0xc8b5a0)
+          for (const edge of [-1, 1]) {
+            box(
+              structure,
+              x - 7.38,
+              1.66,
+              edge * 1.8,
+              0.18,
+              2.82,
+              0.18,
+              0xfff7dc,
+            )
+            box(
+              structure,
+              x - 7.38,
+              0.57,
+              edge * 1.8,
+              0.41,
+              0.81,
+              0.41,
+              0xd5b999,
+            )
+            box(
+              structure,
+              x - 5.7,
+              0.54,
+              edge * 4.47,
+              0.6,
+              0.56,
+              2.49,
+              0x405128,
+            )
+            box(
+              structure,
+              x - 5.7,
+              0.92,
+              edge * 4.47,
+              0.55,
+              0.22,
+              2.44,
+              style % 2 ? 0xc94142 : 0xffc341,
+            )
+          }
+          box(structure, 12.25, 0.68, -2.09, 0.15, 1.3, 0.15, 0x55433a)
+          box(structure, 12.25, 1.42, -2.09, 0.58, 0.34, 0.36, 0xb73b30)
+          if (j % 64 === 0) tree(s + 9, side * (x + 6), 11 + rand() * 4)
           box(structure, x + 6, 1.4, 10, 6, 3, 5, 0x876048)
           box(structure, x + 6, 3.1, 10, 6.6, 0.36, 5.5, roof)
         } else {
           const h = metro ? 26 + rand() * 21 : 10 + rand() * 6
           const shopDepth = metro ? 18 : 13
           box(
-            fronts[style],
+            fronts,
             17 + shopDepth / 2,
             h / 2 - 0.25,
             0,
             shopDepth,
             h,
             18.6,
-            0xffffff,
+            facade(style),
           )
           box(
             structure,
@@ -274,23 +310,91 @@ export function districts({
           box(
             structure,
             16.3,
-            3.56,
+            (h * 0.72) / (metro ? 11 : 4) - 0.25,
             0,
             1.8,
             0.28,
             17.3,
             style ? 0xb53c32 : 0x0b715e,
           )
+          const storey = h / (metro ? 11 : 4)
+          // Projecting display cases, recessed bases and stone window bays.
+          box(structure, 16.84, 0.24, 0, 0.48, 0.4, 18.65, 0x585153)
+          for (const edge of [-1, 1]) {
+            box(
+              structure,
+              16.8,
+              storey * 0.46,
+              edge * 8.8,
+              0.55,
+              storey * 0.96,
+              0.54,
+              0xd7c9b0,
+            )
+            box(
+              luminous,
+              16.64,
+              storey * 0.6,
+              edge * 4.7,
+              0.18,
+              0.09,
+              7.7,
+              dark ? 0xffce84 : 0xe1d8c7,
+            )
+          }
+          if (town) {
+            // Shop awnings, wrought iron balconies and hanging business signs.
+            for (const edge of [-1, 1]) {
+              const z = 4.64 * edge
+              box(structure, 16.2, storey - 0.25, z, 1.73, 0.21, 7.6, 0xe6d8bc)
+              for (const y of [0.12, 0.79])
+                box(structure, 15.4, storey + y, z, 0.08, 0.09, 7.6, 0x23262d)
+              for (let n = -3; n <= 3; n++)
+                box(
+                  structure,
+                  15.39,
+                  storey + 0.28,
+                  z + n * 1.18,
+                  0.07,
+                  1.04,
+                  0.062,
+                  0x252733,
+                )
+              box(structure, 16.1, storey + 0.13, z, 1.03, 0.56, 3.32, 0x556237)
+              box(
+                structure,
+                16.1,
+                storey + 0.49,
+                z,
+                0.88,
+                0.2,
+                3.05,
+                style % 2 ? 0xd93e42 : 0xf5ce4a,
+              )
+            }
+            box(structure, 15.7, 3.4, 7.89, 2.75, 0.12, 0.14, 0x303430)
+            box(
+              structure,
+              14.85,
+              2.69,
+              7.89,
+              1.38,
+              1.28,
+              0.24,
+              [0x275548, 0xb84726, 0x273958, 0x754a34][style],
+            )
+            box(luminous, 14.84, 2.63, 7.75, 0.77, 0.12, 0.05, 0xffcd76)
+          }
           if (ny && style === 1) {
             // Stepped external fire escapes, inset window bays and cornices.
             for (let n = 2; n < 11; n++) {
-              const y = (n * h) / 12
+              const y = (n * h) / 11
               box(structure, 16.22, y, 2, 1.75, 0.14, 5.1, 0x21232b)
               box(structure, 15.36, y + 0.86, 2, 0.1, 0.1, 5.1, 0x202128)
               const offset = n % 2 ? 2 : -2
               beam(
                 trackPos(s + 2 + offset, side * 15.67, y),
-                trackPos(s + 2 - offset, side * 15.67, y + h / 12),
+                trackPos(s + 2 - offset, side * 15.67, y + h / 11),
                 0.17,
                 0x222127,
               )
@@ -356,9 +460,21 @@ export function districts({
             }
           } else {
             box(brick, 25, h + 0.71, 3, 1.1, 2.79, 1.3, 0xc8b0a1)
-            box(structure, 24, h + 0.25, 0, 12.45, 0.55, 18.27, 0x755648)
+            for (const flank of [-1, 1]) {
+              const q = new T.Quaternion().setFromEuler(
+                new T.Euler(0, angle, -flank * side * 0.335, 'YXZ'),
+              )
+              add(
+                tiles,
+                point(23.5 + flank * 3.25, h + 0.98, 0),
+                [7.46, 0.31, 19.48],
+                style === 2 ? 0xa8b2b6 : 0xffc6a9,
+                q,
+              )
+            }
+            box(structure, 23.5, h + 2.1, 0, 0.5, 0.35, 19.46, 0x7a4b37)
           }
-          if (j % 40 === 0) tree(s - 7, side * 14.9, 5.5 + rand() * 3.45)
+          if (j % 40 === 0) tree(s - 6.9, side * 13.97, 6.9 + rand() * 3.75)
         }
       }
     }

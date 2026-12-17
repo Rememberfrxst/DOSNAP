@@ -1,6 +1,6 @@
-# DOSNAP · Redline Coast 4.0
+# DOSNAP · Redline Coast 5.0
 
-An offline arcade racer with seven original Blender cars, 50 events across ten regions, touch and tilt steering, rival takedowns and collectible energy bottles.
+An offline arcade racer with seven original Blender cars, four rivals in each of 50 events across ten regions, touch and tilt steering, rival takedowns and collectible energy bottles.
 
 [Download Android APK](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/downloads/Redline-Coast.apk) · [Download browser build](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/index.html) · [APK checksum](downloads/SHA256SUMS)
 
@@ -8,11 +8,11 @@ An offline arcade racer with seven original Blender cars, 50 events across ten r
 
 ## Start racing
 
-**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 3. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
+**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 4. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
 
 **Browser** users can open the downloaded HTML in a modern browser with WebGL 2, WebAssembly and hardware acceleration. If local HTML is restricted, run `python3 -m http.server 3000` in the project folder and visit `http://localhost:3000`.
 
-**Upgrading from 3.0** keeps cleared levels, stars, cars, paint, controls and driving preferences when updating in place. New personal times start fresh because the course lengths have changed. The previous records stay in the old local save. Version 2 saves also migrate, with manual acceleration and a fresh button layout. Progress is local to the device and browser.
+**Upgrading from 4.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. The old 24° full-lock setting moves to 15°. Other saved angles stay unchanged. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
 
 ### Choose your steering
 
@@ -20,11 +20,11 @@ Open **Settings → Driving**. **Left / Right Buttons** gives you two thumb cont
 
 For **Phone Tilt**, follow these steps.
 
-1. Select **Phone Tilt**. Allow motion access if your browser asks. Android uses the gravity sensor or accelerometer. The browser version uses device orientation when supported, typically on HTTPS or localhost.
-2. Hold the phone in your normal driving position and tap **Set center**. The readout should show 0°. A two-degree dead zone filters small hand movements. **Full tilt at** changes how far you need to tilt for full steering lock.
+1. Select **Phone Tilt**. Allow motion access if your browser asks. Android prefers a rotation vector from the phone’s motion sensors, with gravity and accelerometer fallbacks. The browser version uses device orientation when supported, typically on HTTPS or localhost.
+2. Hold the phone in your normal driving position and tap **Set center**. The readout should show 0°. A 1.1° dead zone filters small hand movements. Set **Tilt response** to **Direct** for the fastest input. **Balanced** and **Smooth** filter more hand movement. **Full tilt at** defaults to 15°. Lower it towards 8° for tighter turns with less wrist movement, or raise it towards 42° for gentler steering.
 3. Hold **GAS** and lower the left or right edge to turn. Tap **Center** during a race to recalibrate. During tilt driving, the arrows disappear and the wheel shows your steering input. If there is no motion signal or access is denied, the arrows return automatically.
 
-The Android app only samples while calibrating or driving. It passes the lateral angle to the offline game and stores the chosen center per orientation on the device. It does not send sensor readings over the network.
+The Android app requests a 10 ms sensor interval during calibration and racing. The phone controls the actual delivery rate. Tilt input and physics can run on every display callback even when graphics are limited to 30 frames per second. It passes the lateral angle to the offline game and stores the chosen center per orientation on the device. It does not send sensor readings over the network.
 
 ![Tilt settings](art/steering.png)
 
@@ -64,9 +64,17 @@ Web Audio crossfades three recorded engine loops as the revs rise. Four synthesi
 
 ## Levels
 
+Press **GAS** to launch alongside four rivals in every event. Time Attack still scores your finish time and Drift scores the distance you slide. Contact, overtaking, takedowns and live position work in both.
+
+![Time Attack with tilt steering and four rivals](art/time-attack.png)
+
 The ten regions include the bridges of Redline Coast, Granite Pass, Neon Harbour, Amber Mesa, the village of Cedar Vale, Port Haven town, snowy Glacier Peak, Metro Storm, Alpine Ridge and New York. The final five routes feature original city layouts inspired by Manhattan, including yellow cabs, fire escapes and avenue signs. Street geometry and buildings are fictional.
 
 ![New York](art/city.png)
+
+[Port Haven shops](art/town.png) · [Cedar Vale houses](art/village.png) · [Neon Harbour after dark](art/night.png)
+
+Porches, tiled roofs and garden paths line Cedar Vale. Port Haven has storefronts and projecting balconies. Taller blocks use different window treatments in daylight and after dark. These are original game environments built with procedural geometry and photo-based materials.
 
 Each region has five routes. All 50 are selectable. Bay Bridge starts at 2.60 km. Each event adds 150 m, reaching 9.95 km on Empire Mile. The distance display accounts for curves and hills and counts down in metres over the last kilometre. Pass the gates at 25%, 50% and 75% to see split times. Clearing a goal earns a star. Earn another by avoiding wrecks and a third by reaching the bottle quota shown beside the star on the event card. The level list remembers clears, stars and personal times. A clear lets you continue to the next event.
 
@@ -95,14 +103,17 @@ The graphics button cycles mobile profiles. Resolution can drop dynamically to r
 
 ## Development
 
-Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run build` to produce the portable HTML. The Android WebView and desktop browser use the same assets and WebAssembly module. Rendering, menus, sound and input are implemented in JavaScript. The game draws cars with batched wheels and simplified distant models. Reusable particles, three pooled bottle models and instanced scenery limit per-frame work. The renderer streams 160 m road sections near the player and discards old ones. Physics substeps run inside WebAssembly. A cursor tracks the next bottle so the simulation can skip all previously passed items.
+Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run build` to produce the portable HTML. The Android WebView and desktop browser use the same assets and WebAssembly module. Rendering, menus, sound and input are implemented in JavaScript. The game draws cars with batched wheels and simplified distant models. Reusable particles, three pooled bottle models and instanced scenery limit per-frame work. The renderer streams 160 m road sections near the player and discards old ones. Physics substeps run inside WebAssembly. A cursor tracks the next bottle so the simulation can skip all previously passed items. Nearby buildings share a single façade atlas per district. Reusable transform buffers reduce allocations as the road streams in. Distant batches skip small decorative objects.
 
 - `npm run physics` uses Zig 0.13.0 as a cross-compiler. Set `ZIG` to the executable path if needed. It compiles the C11 vehicle contact solver and C++17 driving simulation to WebAssembly, then regenerates `src/drive.generated.js`. The checked-in file lets normal builds run without Zig. Physics substeps are at most 1/120 second. Each race owns a fixed block of WebAssembly memory shared with JS through typed views.
 - `npm run model` regenerates all seven GLBs with Blender 4.3.2 on PATH. Rebuild the HTML after asset or physics changes.
-- `npm test` checks the models, driving dynamics, collisions, all 350 car and event combinations using a test-only controller, and Chromium rendering. Set `CHROME` if the executable differs from `/usr/bin/chromium`.
+- `npm test` checks the models, driving dynamics, collisions, all 350 car and event combinations using a test-only controller, and Chromium rendering. Run `node tests/championship.mjs --tilt` to exercise the analogue steering physics across the same combinations. Set `CHROME` if the executable differs from `/usr/bin/chromium`.
 - `npm run tilt-test` uses simulated inputs to test landscape and portrait direction, calibration, saved controls, permission-independent fallback and sensor subscription changes. Test on a physical phone to measure real motion response.
-- `npm run stream-test` checks road coverage across four routes up to level 50, restarts, the seven-section cache limit and a rendered nitro takedown.
-- `node tests/benchmark.mjs /path/to/v3` compares the median time for 120,000 simulation steps on each version’s own first route. It does not measure graphics or phone FPS.
+- `node tests/response.mjs /path/to/v4` compares simulated full tilt from sensor input to half the target turn rate. It runs all seven cars on dry, wet and snowy roads. At 60 Hz, the slowest run in Direct mode took one tick (16.7 ms), compared with 13 ticks (216.7 ms) in 4.0. These are simulation times. They exclude the physical sensor, OS scheduling, rendering and display latency.
+- `npm run stream-test` checks road coverage across five routes up to level 50, restarts, distance-based detail reduction, the seven-section cache limit and a rendered nitro takedown.
+- `npm run district-test` checks WebGL rendering in four settings and migration from 4.0, including personal times, steering angles and stars.
+- The prebuilt street textures ship in `art/`. To regenerate them, install `@napi-rs/canvas@0.1.100` separately and run `node art/streets.cjs /path/to/photos` from the project root. The script lists the input files.
+- `node tests/benchmark.mjs /path/to/v4` compares the median time for 120,000 simulation steps on each version’s own first route. It does not measure graphics or phone FPS.
 - `npm run mobile-test` checks manual launch, bottle collection, boost, simultaneous touch, steering slides, a wreck, rotation, pause and graphics budgets.
 - `npm run tour-test` checks the garage, stage selection, controls, layout editing and persistence. Screenshots go to `test-output/`.
 - `node tests/sound.cjs` renders all seven cars offline and checks signal levels and pause behavior.
@@ -111,6 +122,8 @@ Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run bui
 ## Asset credits
 
 Surface photos from Poly Haven are [CC0](https://polyhaven.com/license). The game uses [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Cliff Side](https://polyhaven.com/a/cliff_side), [Road Damaged Clean](https://polyhaven.com/a/road_damaged_clean), [Asphalt Snow](https://polyhaven.com/a/asphalt_snow), [Rock Face 03](https://polyhaven.com/a/rock_face_03) and [Red Bricks 04](https://polyhaven.com/a/red_bricks_04).
+
+The building and landscape textures also use Poly Haven’s [Clay Roof Tiles 02](https://polyhaven.com/a/clay_roof_tiles_02), [Concrete Pavement](https://polyhaven.com/a/concrete_pavement), [Leafy Grass](https://polyhaven.com/a/leafy_grass), [White Plaster 02](https://polyhaven.com/a/white_plaster_02) and [Weathered Plank Siding](https://polyhaven.com/a/weathered_plank_siding) under CC0.
 
 Audio samples from OpenGameArt are [CC0](https://creativecommons.org/publicdomain/zero/1.0/) and converted to mono 24 kHz PCM for offline playback.
 

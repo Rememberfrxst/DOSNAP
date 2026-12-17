@@ -70,25 +70,23 @@ export class Race {
     )
     bind(this, array(wasm.state(), fields.Driver.length), fields.Driver)
     this.gear = 1
-    this.rank = stage.solo ? 1 : 5
+    this.rank = 5
     this.rpm = 920
     this.integrity = 100
     this.charge = 45
-    this.bots = stage.solo
-      ? []
-      : [-6, 3, 6, -3].map((x, i) =>
-          Object.assign(record(wasm.opponents(), fields.Opponent, i), {
-            s: 11 + i * 10,
-            x,
-            base: x,
-            top:
-              (stage.id === 0 ? 42 : 51) +
-              i * 3.35 +
-              stage.zone * 1.65 +
-              (stage.kind === 4 ? 3 : 0),
-            mass: models[(car + 1 + i) % models.length].mass,
-          }),
-        )
+    this.bots = [-6, 3, 6, -3].map((x, i) =>
+      Object.assign(record(wasm.opponents(), fields.Opponent, i), {
+        s: 11 + i * 10,
+        x,
+        base: x,
+        top:
+          (stage.id === 0 ? 42 : 51) +
+          i * 3.35 +
+          stage.zone * 1.65 +
+          (stage.kind === 4 ? 3 : 0),
+        mass: models[(car + 1 + i) % models.length].mass,
+      }),
+    )
     const gap = stage.kind === 3 ? 96 : 128
     const length = Math.floor((finish - 113) / gap) + 1
     if (length > wasm.itemCapacity())
@@ -114,6 +112,7 @@ export class Race {
       input.assist ?? 0.74,
       this.bots.length,
       this.bottles.length,
+      +!!input.tilt,
     )
   }
 }

@@ -31,6 +31,7 @@ const http = require('node:http')
         },
       }
       localStorage.redline2 = JSON.stringify({
+        id: 1, // Time attack also starts with four rivals.
         auto: true,
         records: { 0: { clear: true, time: 67.5 } },
       })
@@ -38,6 +39,10 @@ const http = require('node:http')
     await page.goto('http://127.0.0.1:' + server.address().port)
     await page.tap('#settings')
     await page.tap('#tiltMode')
+    assert.equal(await page.inputValue('[data-opt=tiltResponse]'), 'Direct')
+    assert.equal(await page.inputValue('[data-opt=range]'), '15')
+    await page.selectOption('[data-opt=tiltResponse]', 'Smooth')
+    await page.selectOption('[data-opt=tiltResponse]', 'Direct')
     await page.waitForFunction(() =>
       document.querySelector('#tiltStatus').textContent.includes('No signal'),
     )
@@ -56,7 +61,7 @@ const http = require('node:http')
     await page.screenshot({ path: 'test-output/steering.png' })
     await page.tap('#closePanel')
     assert.equal(await page.evaluate(() => window.sampling), false)
-    const saved = await page.evaluate(() => JSON.parse(localStorage.redline4))
+    const saved = await page.evaluate(() => JSON.parse(localStorage.redline5))
     assert.equal(saved.auto, false)
     assert.equal(saved.steering, 'Tilt')
     assert.equal(saved.records[0].clear, true)
@@ -70,6 +75,7 @@ const http = require('node:http')
         document.querySelector('#recenter svg').style.transform.slice(7),
       ) > 24
     await page.waitForFunction(right)
+    assert.ok(!(await page.locator('[data-key=left]').isVisible()))
     await page.screenshot({ path: 'test-output/tilt-drive.png' })
     assert.equal(await page.innerText('#speed'), '000')
     await page.evaluate(() => (window.simulated = -2))
@@ -85,6 +91,26 @@ const http = require('node:http')
         document.querySelector('#recenter svg').style.transform ===
         'rotate(0deg)',
     )
+    assert.equal((await page.innerText('#field')).trim(), '/ 5')
+    await page.keyboard.down('w')
+    await page.waitForFunction(
+      () => Number(document.getElementById('speed').textContent) > 87,
+      null,
+      { timeout: 60000 },
+    )
+    await page.evaluate(() => {
+      // No arrow input. Keep full right tilt until the car reaches a rival or rail.
+      const notice = document.getElementById('notice')
+      window.impact = false
+      new MutationObserver(() => {
+        if (/WRECK|IMPACT|STEER LEFT|TAKEDOWN/.test(notice.textContent))
+          window.impact = true
+      }).observe(notice, { childList: true })
+      window.simulated = 15
+    })
+    await page.waitForFunction(right)
+    await page.waitForFunction(() => window.impact, null, { timeout: 45000 })
+    await page.keyboard.up('w')
     await page.evaluate(() => (window.simulated = 999))
     await page.waitForFunction(() =>
       document.getElementById('recenter').textContent.includes('ARROWS'),
@@ -95,12 +121,12 @@ const http = require('node:http')
     await page.tap('#tune')
     await page.tap('#buttonsMode')
     assert.equal(
-      await page.evaluate(() => JSON.parse(localStorage.redline4).steering),
+      await page.evaluate(() => JSON.parse(localStorage.redline5).steering),
       'Buttons',
     )
     assert.deepEqual(errors, [])
     console.log(
-      'Tilt simulation, fallback, calibration, save migration and manual override passed',
+      'Tilt driving, four-rival time attack, fallback, calibration, save migration and manual override passed',
     )
   } finally {
     server.close()

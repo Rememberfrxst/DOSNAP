@@ -149,9 +149,17 @@ void main(){
  c=mix(c,vec3(.77,.84,.96)*(.58+.45*overlay.r),snow*clamp(smoothstep(.38,.89,wet+overlay.r*.28)+shoulder*.65,0.,1.));
  c=mix(c,vec3(.61,.48,.3),country*shoulder*wet*.44);
  if(urban>.5){
-    float block=mod(s,80.);
+    float block=mod(s+uv.x*.61,80.);
     float shadow=smoothstep(1.,4.,block)*(1.-smoothstep(54.,59.,block));
-    c*=1.-.3*shadow*(1.-night);
+    c*=1.-.32*shadow*(1.-night);
+    // Soft shafts of sunlight between buildings, cooler shadows along the kerb.
+    float bay=smoothstep(.53,.92,cos(.31416*(s+uv.x*.32)));
+    c+=vec3(.138,.108,.068)*bay*(.24+.76*shoulder)*(1.-night)*(1.-rain);
+    float broken=wet*.19+fine*.065;
+    float reflected=pow(.5+.5*cos(uv.x*2.3+.32+broken),4.);
+    float glazing=.5+.5*cos(s*2.9+broken*8.);
+    c+=vec3(.26,.46,.57)*(rain+.48*night)*reflected*glazing*wet*wet;
+    c*=1.-.27*shoulder;
     c+=vec3(.1,.48,.45)*rain*wet*.36*pow(.5+.5*cos(s*.07854),4.);
  }
  // Repaired seams, lamp shadows and expansion joints.
@@ -474,6 +482,20 @@ export function world(scene) {
   const chunks = new Map()
   const shared = new Set()
   scene.userData.trackResources = shared
+  const batches = new Map(),
+    matrix = new T.Matrix4(),
+    rot = new T.Quaternion(),
+    tint = new T.Color()
+  const up = new T.Vector3(0, 1, 0),
+    forward = new T.Vector3(0, 0, 1),
+    delta = new T.Vector3(),
+    mid = new T.Vector3(),
+    scale = new T.Vector3()
+  function grow(buf) {
+    const next = new Float32Array(buf.length * 2)
+    next.set(buf)
+    return next
+  }
   function buildSection(start) {
     // Rebuild the same scenery on restarts, independent of render distance.
     seed = 982 + stage.id * 7303 + (start + 160) * 131
@@ -481,34 +503,50 @@ export function world(scene) {
     const group = new T.Group()
     scene.add(group)
     chunks.set(start, group)
-    const batches = new Map()
+    // Reuse packed transform buffers across road sections. No Matrix4, Color
+    // or Quaternion allocations per beam, window, post or balcony.
+    for (const batch of batches.values()) batch.count = batch.small.count = 0
+    const detailMeshes = (group.userData.details = [])
+    function buffer() {
+      return {
+        count: 0,
+        matrices: new Float32Array(16 * 32),
+        colors: new Float32Array(3 * 32),
+      }
+    }
     function add(material, p, size, color, rotation, geo = cube) {
-      if (!batches.has(material)) batches.set(material, { geo, items: [] })
+      let batch = batches.get(material)
+      if (!batch) {
+        batch = { geo, ...buffer(), small: buffer() }
+        batches.set(material, batch)
+      }
+      // Put small ornaments last. Reducing the submitted instance count
+      // removes distant posts and shop details without a second draw call.
+      if (geo === cube && Math.max(size[0], size[1], size[2]) < 3)
+        batch = batch.small
+      const i = batch.count++
+      if (i * 16 >= batch.matrices.length) {
+        batch.matrices = grow(batch.matrices)
+        batch.colors = grow(batch.colors)
+      }
       const q =
         rotation instanceof T.Quaternion
           ? rotation
-          : new T.Quaternion().setFromAxisAngle(
-              new T.Vector3(0, 1, 0),
-              rotation || 0,
-            )
-      batches
-        .get(material)
-        .items.push([
-          new T.Matrix4().compose(p, q, new T.Vector3(...size)),
-          new T.Color(color),
-        ])
+          : rot.setFromAxisAngle(up, rotation || 0)
+      matrix
+        .compose(p, q, scale.fromArray(size))
+        .toArray(batch.matrices, 16 * i)
+      tint.set(color).toArray(batch.colors, 3 * i)
     }
     function beam(a, b, w, color, mat = structure, h = w) {
-      const delta = b.clone().sub(a)
+      delta.subVectors(b, a)
+      const length = delta.length() + 0.025
       add(
         mat,
-        a.clone().lerp(b, 0.5),
-        [w, h, delta.length() + 0.025],
+        mid.lerpVectors(a, b, 0.5),
+        [w, h, length],
         color,
-        new T.Quaternion().setFromUnitVectors(
-          new T.Vector3(0, 0, 1),
-          delta.normalize(),
-        ),
+        rot.setFromUnitVectors(forward, delta.normalize()),
       )
     }
     const coords = [],
@@ -627,7 +665,7 @@ export function world(scene) {
     }
     if (start >= 0 && start < finish) {
       for (const side of [-1, 1])
-        for (let j = 4; j < 52; j += 12) {
+        for (let j = 4; j < 52; j += street || land === 'village' ? 26 : 12) {
           const s = start + j
           if (start !== 0 && start % 480 !== 0 && finish - s > 90) continue
           const post = trackPos(s, side * 11.24, 0)
@@ -890,15 +928,26 @@ export function world(scene) {
             ),
           )
         }
-    for (let [mat, { geo, items }] of batches) {
+    for (const [mat, { geo, matrices, colors, count, small }] of batches) {
+      const total = count + small.count
+      if (!total) continue
       shared.add(geo)
       shared.add(mat)
       if (mat.map && !staticMaps.has(mat.map)) shared.add(mat.map)
-      let m = new T.InstancedMesh(geo, mat, items.length)
-      items.forEach(([matrix, color], i) => {
-        m.setMatrixAt(i, matrix)
-        m.setColorAt(i, color)
-      })
+      const m = new T.InstancedMesh(geo, mat, total)
+      m.instanceMatrix.array.set(matrices.subarray(0, count * 16))
+      const rgb = new Float32Array(total * 3)
+      rgb.set(colors.subarray(0, count * 3))
+      if (small.count) {
+        m.instanceMatrix.array.set(
+          small.matrices.subarray(0, small.count * 16),
+          count * 16,
+        )
+        rgb.set(small.colors.subarray(0, small.count * 3), count * 3)
+        m.computeBoundingSphere()
+        detailMeshes.push({ m, count, total })
+      }
+      m.instanceColor = new T.InstancedBufferAttribute(rgb, 3)
       group.add(m)
     }
     group.updateMatrixWorld(true)
@@ -927,7 +976,14 @@ export function world(scene) {
     }
     for (let start = first; start <= last; start += 160) {
       if (!chunks.has(start)) buildSection(start)
-      chunks.get(start).visible = start < s + distance
+      const section = chunks.get(start)
+      section.visible = start < s + distance
+      const close = start - s < distance * 0.36
+      if (section.userData.close !== close) {
+        section.userData.close = close
+        for (const { m, count, total } of section.userData.details)
+          m.count = close ? total : count
+      }
     }
   }
   // Waterfront district across the starting bay

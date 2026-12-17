@@ -229,7 +229,6 @@ export function route(id) {
     goal,
     surface,
     mode: modes[kind],
-    solo: kind === 1 || kind === 2,
   }
 }
 export const levels = Array.from({ length: 50 }, (_, i) => route(i))

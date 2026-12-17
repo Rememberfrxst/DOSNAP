@@ -16,7 +16,10 @@ for (const { id } of levels) {
       [r.x, r.s, r.v, r.angle, r.steer, r.time],
       [0, 0, 0, 0, 0, 0],
     )
-    assert.ok(!r.bots.length || r.bots[0].s === 11)
+    assert.equal(r.bots.length, 4)
+    assert.equal(r.bots[0].s, 11)
+    advance(r, 0.5, { gas: true })
+    assert.ok(r.bots.every((b) => b.v > 0))
   }
 }
 setStage(0)

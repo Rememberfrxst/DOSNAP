@@ -101,7 +101,8 @@ static void recover() {
   d.started = 0;
 }
 static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
-                     bool nitro, double sensitivity, double stability) {
+                     bool nitro, double sensitivity, double stability,
+                     bool tilt) {
   auto &d = driver;
   const auto start = at(d.s);
   const double grip = spec.surface * spec.grip;
@@ -124,8 +125,11 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
   if (!d.started)
     return;
   const double speed = d.v;
-  d.steer =
-      approach(d.steer, steer, (steer == 0 ? 18 : 11) * 1500 / spec.mass, dt);
+  // A sensor already provides an analogue angle. The slow digital button
+  // ramp would otherwise stack on top of both sensor and tyre response.
+  d.steer = tilt ? steer
+                 : approach(d.steer, steer,
+                            (steer == 0 ? 18 : 11) * 1500 / spec.mass, dt);
   d.drift = hand && speed > 15 && !brake &&
             (absval(d.steer) > .06 || absval(d.slip) > .05);
   if (d.charge >= 8)
@@ -173,8 +177,12 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
   const double maxRate = clamp(d.v * .104, 0, 1.26) / (1 + .011 * d.v);
   const double target = d.steer * sensitivity * maxRate * grip *
                         (d.drift ? 1.46 : 1) * (brake ? .79 : 1);
-  d.rate = approach(d.rate, target,
-                    (d.drift ? 4.9 : 10 + 12 * stability) * grip, dt);
+  const double response = tilt ? (d.drift ? 23 : 42 + 36 * stability)
+                               : (d.drift ? 4.9 : 10 + 12 * stability);
+  // Grip already limits the attainable yaw. Keep counter-steering responsive
+  // on snow without increasing the available tyre force.
+  const double turnIn = tilt && !d.drift ? .8 + .2 * grip : grip;
+  d.rate = approach(d.rate, target, response * turnIn, dt);
   if (!d.v)
     d.rate = 0;
   const double delta = d.rate * dt;
@@ -353,7 +361,7 @@ static void opponentsStep(double dt, int count) {
 }
 static void substep(double dt, double steer, int gas, int brake, int hand,
                     int boost, double sensitivity, double stability, int count,
-                    int num) {
+                    int num, int tilt) {
   auto &d = driver;
   if (d.s >= spec.finish || dt <= 0)
     return;
@@ -366,7 +374,7 @@ static void substep(double dt, double steer, int gas, int brake, int hand,
   d.flash = decay(d.flash, dt);
   d.nearMiss = decay(d.nearMiss, dt);
   d.koTimer = decay(d.koTimer, dt);
-  dynamics(dt, steer, gas, brake, hand, boost, sensitivity, stability);
+  dynamics(dt, steer, gas, brake, hand, boost, sensitivity, stability, tilt);
   opponentsStep(dt, count > 4 ? 4 : count);
   if (d.crash)
     return;
@@ -396,12 +404,12 @@ static void substep(double dt, double steer, int gas, int brake, int hand,
 
 API(tick)
 void tick(double dt, double steer, int gas, int brake, int hand, int boost,
-          double sensitivity, double stability, int count, int num) {
+          double sensitivity, double stability, int count, int num, int tilt) {
   if (!(dt > 0 && dt <= 10))
     return;
   const int n = int(__builtin_ceil(dt * 120));
   const double step = dt / n;
   for (int i = 0; i < n; i++)
     substep(step, steer, gas, brake, hand, boost, sensitivity, stability, count,
-            num);
+            num, tilt);
 }

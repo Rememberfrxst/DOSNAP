@@ -9,11 +9,20 @@ export function roll(beta, gamma, rotation) {
 }
 export function steering(angle, centre, range) {
   const diff = angle - centre
-  const x = Math.min(1, Math.max(0, (Math.abs(diff) - 2) / (range - 2)))
-  return Math.sign(diff) * x * (0.68 + 0.32 * x)
+  const x = Math.min(1, Math.max(0, (Math.abs(diff) - 1.1) / (range - 1.1)))
+  return Math.sign(diff) * x * (0.9 + 0.1 * x)
+}
+// The hardware already fuses gyro and gravity. Never queue old angles.
+export function tiltAxis(last, target, dt, response) {
+  if (response === 'Direct' || !response) return target
+  const tau = response === 'Balanced' ? 0.016 : 0.042
+  return target + (last - target) * Math.exp(-dt / tau)
 }
 export function createTilt(prefs, save) {
   const native = window.CoastSteering
+  const button = document.getElementById('recenter')
+  const label = button.querySelector('span')
+  const wheel = button.querySelector('svg')
   let active = false,
     angle = null,
     centre = null,
@@ -88,25 +97,35 @@ export function createTilt(prefs, save) {
     if (native) measure(native.read())
     const ok = angle !== null && !denied
     const target = ok ? steering(angle, centre, prefs.range) : 0
-    axis += (target - axis) * (1 - Math.exp(-dt * 15))
+    axis = tiltAxis(axis, target, dt, prefs.tiltResponse)
     if (Math.abs(axis) < 0.001) axis = 0
-    const status = document.getElementById('tiltStatus')
-    const value = ok
-      ? Math.round(angle - centre) + '°'
-      : 'No signal · use arrows'
-    if (status)
-      status.textContent = denied ? 'Motion denied · use arrows' : value
-    const button = document.getElementById('recenter')
-    const label = button.querySelector('span')
+    if (preview) {
+      const status = document.getElementById('tiltStatus')
+      const value = ok
+        ? Math.round(angle - centre) + '°'
+        : denied
+          ? 'Motion denied · use arrows'
+          : 'No signal · use arrows'
+      if (status && status.textContent !== value) status.textContent = value
+    }
     const nextLabel = ok ? 'CENTER' : 'ARROWS'
     if (label.textContent !== nextLabel) label.textContent = nextLabel
-    if (ok)
-      button.querySelector('svg').style.transform =
-        'rotate(' + axis * 110 + 'deg)'
+    if (ok) {
+      const transform = 'rotate(' + Math.round(axis * 110) + 'deg)'
+      if (wheel.style.transform !== transform) wheel.style.transform = transform
+    }
     document.body.classList.toggle('tilting', ok)
     return ok ? axis : 0
   }
-  document.getElementById('recenter').onclick = zero
+  button.onclick = zero
   document.addEventListener('visibilitychange', sync)
-  return { sync, sample, zero, permit }
+  return {
+    sync,
+    sample,
+    zero,
+    permit,
+    get connected() {
+      return active && angle !== null && !denied
+    },
+  }
 }

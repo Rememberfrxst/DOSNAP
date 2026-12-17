@@ -131,7 +131,8 @@ function finishRace() {
   $('summary').textContent =
     (clear ? '★'.repeat(stars(race)) + '   •   ' : '') +
     objective(race) +
-    (stage.solo ? '' : '  •  P' + race.rank) +
+    '  •  P' +
+    race.rank +
     '\n' +
     clock(race.time) +
     '   •   ' +
@@ -299,6 +300,7 @@ async function init() {
     t = 0,
     due = 0,
     lastMode = '',
+    lastDraw = 0,
     lastHud = -1,
     heldFor = 0,
     lastDirection = 0
@@ -318,27 +320,33 @@ async function init() {
     if (body.dataset.panel && body.dataset.panel !== 'Garage') return
     const quality = screenProfile.quality
     const fps = mode === 'menu' && mobile.matches ? 20 : quality.fps
-    if (lastMode === mode && now < due - 1) return
+    // Read tilt and step physics on every display callback. The draw budget
+    // can stay at 30/60 even on a 90/120 Hz phone.
+    const draw = lastMode !== mode || resetClock || now >= due - 1
+    if (!draw && (mode !== 'run' || prefs.steering !== 'Tilt')) return
     if (lastMode !== mode || resetClock) {
       last = now
-      due = now
+      due = lastDraw = now
       lastMode = mode
       resetClock = false
     }
     const period = 1000 / fps
-    due = Math.max(due + period, now + period * 0.5)
-    const dt = clamp((now - last) / 1000, 0, 0.14)
+    if (draw) due = Math.max(due + period, now + period * 0.5)
+    const tick = clamp((now - last) / 1000, 0, 0.14)
     last = now
-    if (mode === 'run') screenProfile.sample(dt)
+    const dt = clamp((now - lastDraw) / 1000, 0, 0.14)
+    if (draw) lastDraw = now
+    if (draw && mode === 'run') screenProfile.sample(dt)
     const controls = input()
     // Make brief digital taps precise while retaining full lock on a long hold.
     const direction = Number(controls.right) - Number(controls.left)
-    heldFor = direction && direction === lastDirection ? heldFor + dt : 0
+    heldFor = direction && direction === lastDirection ? heldFor + tick : 0
     lastDirection = direction
     controls.axis = direction * (0.48 + 0.52 * Math.min(1, heldFor / 0.24))
-    const roll = tilt.sample(dt)
+    const roll = tilt.sample(tick)
     if (!direction) controls.axis = roll
-    t += dt
+    controls.tilt = !direction && tilt.connected
+    t += tick
     if (mode === 'count') {
       let before = Math.ceil(count)
       count -= dt
@@ -346,7 +354,7 @@ async function init() {
       $('count').textContent = Math.ceil(count)
       if (count <= 0) change('run')
     } else if (mode === 'run') {
-      race.step(dt, controls)
+      race.step(tick, controls)
       const gate = Math.floor((4 * race.s) / finish)
       if (gate > race.sector && gate < 4) {
         race.sector = gate
@@ -356,6 +364,7 @@ async function init() {
       }
       if (race.s >= finish) finishRace()
     }
+    if (!draw && mode === 'run') return
     if (mode !== 'menu') sound.play(race, mode, controls)
     const { s, x, v, boost, drift, charge, rank, time, hit, flash, vx } = race
     const menu = mode === 'menu',
@@ -444,9 +453,9 @@ async function init() {
         resetClock
       ) {
         lastHud = now
-        hudText('posLabel', stage.solo ? 'LEVEL' : 'POS')
-        hudText('pos', stage.solo ? idLabel(stage.id) : rank)
-        hudText('field', stage.solo ? '' : ' / 5')
+        hudText('posLabel', 'POS')
+        hudText('pos', rank)
+        hudText('field', ' / 5')
         hudText('objective', objective(race))
         const metres = stage.metresLeft(s)
         const remaining =

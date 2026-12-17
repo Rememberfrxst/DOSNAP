@@ -23,7 +23,9 @@ export function display(renderer, cam) {
     quality = phone.matches ? profiles[name] : desktop
     button.querySelector('span').textContent = name
     cap = Math.min(
-      devicePixelRatio,
+      quality === profiles.HD
+        ? Math.max(1.4, devicePixelRatio)
+        : devicePixelRatio,
       quality.scale,
       Math.sqrt(quality.pixels / (innerWidth * innerHeight)),
     )

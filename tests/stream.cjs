@@ -26,8 +26,8 @@ const assert = require('node:assert/strict')
       sun.position.set(42,24,16);scene.add(sun)
       const fleet=await cars(scene)
       const spray=effects(scene,camera)
-      let maxSections=0,checks=0
-      for(const level of [49,32,21,0]){
+      let maxSections=0,checks=0,trimmed=0
+      for(const level of [49,32,25,21,0]){
         setStage(level)
         const group=new T.Group()
         scene.add(group)
@@ -40,6 +40,8 @@ const assert = require('node:assert/strict')
           draw(camera,s,0,s%3===0?640:380,r)
           const roads=group.children.flatMap(c=>c.children.filter(o=>o.material?.uniforms?.surfaceMap))
           maxSections=Math.max(maxSections,roads.length)
+          const omitted=group.children.reduce((n,g)=>n+(g.userData.details||[]).reduce((n,d)=>n+d.total-d.m.count,0),0)
+          trimmed=Math.max(trimmed,omitted)
           if(!roads.some(o=>{
              const uv=o.geometry.attributes.uv
              return uv.getY(0)<=s&&uv.getY(uv.count-1)>=s
@@ -60,7 +62,7 @@ const assert = require('node:assert/strict')
         camera.lookAt(trackPos(r.s+5,2,1.4))
         draw(camera,r.s,r.time,480,r)
         renderer.render(scene,camera)
-        return {maxSections,checks,takedowns:r.takedowns,rank:r.rank,spin:b.stun}
+        return {maxSections,checks,trimmed,takedowns:r.takedowns,rank:r.rank,spin:b.stun}
       }
     }`,
         resolveDir: process.cwd(),
@@ -96,7 +98,7 @@ const assert = require('node:assert/strict')
     await page.addScriptTag({ content: code })
     const stats = await page.evaluate(() => window.testTrack())
     console.log(stats)
-    assert.ok(stats.maxSections <= 7 && stats.checks > 150)
+    assert.ok(stats.maxSections <= 7 && stats.checks > 230 && stats.trimmed > 0)
     assert.ok(stats.takedowns === 1 && stats.rank === 1 && stats.spin > 1)
     await page.screenshot({ path: 'test-output/takedown.png' })
     assert.deepEqual(errors, [])
