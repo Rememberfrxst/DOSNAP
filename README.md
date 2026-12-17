@@ -1,6 +1,6 @@
-# DOSNAP · Redline Coast 2.0
+# DOSNAP · Redline Coast 3.0
 
-Four original cars, 50 selectable events and ten regions in an offline arcade racer. The garage, controls, car paint and event results are saved locally when device storage is available.
+An offline arcade racer with seven original Blender cars, 50 events across ten regions, manual steering, crash recovery and collectible energy bottles.
 
 [Download Android APK](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/downloads/Redline-Coast.apk) · [Download browser build](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/index.html) · [APK checksum](downloads/SHA256SUMS)
 
@@ -8,13 +8,40 @@ Four original cars, 50 selectable events and ten regions in an offline arcade ra
 
 ## Start racing
 
-**Android** requires Android 8.0 or newer, a current Android System WebView and WebGL 2. Open the APK from Downloads. This is a test-signed package distributed outside Google Play. It uses the same package ID and signing certificate as version 1, bundles the game offline and requests no permissions. The Android app uses landscape orientation. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
+**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 and 2. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
 
-**Browser** users can open the downloaded HTML in a WebGL 2 browser with hardware acceleration. If the browser restricts local HTML, run `python3 -m http.server 3000` in the project folder and visit `http://localhost:3000`.
+**Browser** users can open the downloaded HTML in a modern browser with WebGL 2, WebAssembly and hardware acceleration. If local HTML is restricted, run `python3 -m http.server 3000` in the project folder and visit `http://localhost:3000`.
 
-Select **Garage**, swipe the car to inspect it, switch models with the arrows and tap a paint swatch. Use **Levels** to choose any region and event. The road follows the selected route. Steer to manage lateral movement and to compensate for cornering forces. Cyan pads refill nitro and give a speed boost. Hold Drift while steering above 62 km/h to build charge. Grip drops on wet roads and snow. Brake before a corner to avoid sliding into the barrier.
+**Upgrading from 2.0** keeps cleared levels, model selection, paint, key bindings and driving preferences in the same storage location. Acceleration defaults to manual with a fresh button layout. Personal times start over for the new course lengths and handling. Progress is stored locally when the device allows it.
+
+### Tilt steering
+
+1. Select **Settings → Driving → Tilt**. Allow motion access if your browser asks. Android uses the gravity sensor or accelerometer. The browser version uses device orientation when supported, typically on HTTPS or localhost.
+2. Hold the phone in your normal driving position and tap **Set center**. The readout should show 0°. A two-degree dead zone filters small hand movements. **Full turn at** changes how far you need to tilt for full steering lock.
+3. Hold **GAS** and lower the left or right edge to turn. Tap **Center** during a race to recalibrate. Arrow buttons override tilt. If the sensor is missing or permission is unavailable, use the arrows or select **Buttons** in Driving.
+
+The Android app only samples while calibrating or driving. It passes the lateral angle to the offline game and stores the chosen center per orientation on the device. It does not send sensor readings over the network.
+
+![Tilt settings](art/steering.png)
+
+### At the wheel
+
+- Hold **GAS** to leave the grid. The timer and opponents start when you accelerate. Tap the arrows for small corrections and hold to turn further. Releasing the steering keeps your heading as the road bends.
+- Lift off or **BRAKE** before a bend. Wet roads and snow reduce grip. Hold **DRIFT** while steering above 54 km/h to slide and recharge. Slide your thumb from GAS to **NITRO** for a boost once above 18 km/h.
+- Door contact pushes cars apart. Rear impacts transfer momentum. Scraping a barrier slows you down until you steer clear. Hard impacts or zero body health cause a spin and a reset with two seconds of protection.
+- Near misses give nine nitro units. Collect bottles less than five seconds apart to multiply pickup points up to four times. The cap for both nitro and body health is 100.
+
+| Bottle | Effect |
+| --- | --- |
+| Cyan lightning | +36 nitro |
+| Gold lightning | +65 nitro |
+| Green cross | +18 nitro and +38 body health |
 
 ![Garage](art/garage.png)
+
+## Garage
+
+Swipe to inspect a car, use the arrows to switch models and tap a swatch to repaint. The seven cars have individual mass, grip, engine, gearing thresholds, braking and top speed settings.
 
 | Model | Style | Engine character |
 | --- | --- | --- |
@@ -22,29 +49,36 @@ Select **Garage**, swipe the car to inspect it, switch models with the arrows an
 | Strata S8 | Sportback | Eight cylinders |
 | Vela XR | Mid-engine GT | Ten cylinders |
 | Voss RS | Performance estate | Five cylinders |
+| Rossa T6 | Open speedster | Six cylinders |
+| Iron V8 | Muscle fastback | Eight cylinders |
+| Nova R5 | Rally hatch | Five cylinders |
 
-All four body designs are original. Blender generates the vehicles, and Web Audio synthesizes engine harmonics, shifts, road noise, tyre slip, impacts and boost effects. Handling uses a road-relative arcade model with automatic gears, speed-dependent drag, gradients, grip limits, steering response and collision impulses.
+Web Audio crossfades three recorded engine loops as the revs rise. Four synthesized cylinder patterns, ignition and collision samples, gear changes, passing cars, tyre slip, road noise, rain, boost and pickup tones complete the mix.
 
 ## Levels
 
-Each region contains five distinct routes. The **Levels** screen shows objectives, clears and personal bests. All 50 events are available from the start. Clear an event to continue directly to the next one.
+The ten regions include the bridges of Redline Coast, Granite Pass, Neon Harbour, Amber Mesa, the village of Cedar Vale, Port Haven town, snowy Glacier Peak, Metro Storm, Alpine Ridge and New York. The final five routes feature original city layouts inspired by Manhattan, including yellow cabs, fire escapes and avenue signs. Street geometry and buildings are fictional.
+
+![New York](art/city.png)
+
+Each region has five routes. All 50 are selectable. Pass the gates at 25%, 50% and 75% to see split times. Clearing a goal earns a star. Earn another by avoiding wrecks and a third by reaching the bottle quota shown beside the star on the event card. The level list remembers clears, stars and personal times. A clear lets you continue to the next event.
 
 | Event | Goal |
 | --- | --- |
 | Sprint | Finish in the top three or top two |
 | Time attack | Beat the countdown |
-| Drift | Accumulate the required slide distance and finish |
-| Charge hunt | Cross the required number of boost pads and finish |
+| Drift | Accumulate the specified slide distance and finish |
+| Charge hunt | Collect the required number of bottles and finish |
 | Showdown | Finish first |
 
-## Controls
+## Settings
 
-- **Settings → Driving** adjusts steering sensitivity, corner assistance and camera distance. Select Hood for a bonnet view.
-- **Settings → Touch** switches between automatic and manual acceleration, changes steering side and resizes buttons. Choose **Move buttons**, drag each control and press **Done**. Portrait and landscape positions are stored separately. Changing steering side or acceleration mode restores the default layout.
-- **Settings → Keys** remaps driving actions. The defaults are W / S for throttle and brake, A / D for steering, Space for drifting and Shift for nitro. Arrow keys also work. P or Escape pauses and R restarts.
-- **Settings → Audio** has separate engine and effects volume sliders and a mute option.
+- **Driving** switches between buttons and tilt and adjusts steering sensitivity, damping and the camera. Select Hood for a bonnet view.
+- **Touch** enables optional auto acceleration, swaps steering side and resizes buttons. Choose **Move buttons**, drag each control and press **Done**. Portrait and landscape positions are stored separately. Changing sides or acceleration mode restores the default layout.
+- **Keys** remaps driving controls. Defaults are W / S for throttle and brake, A / D for steering, Space for drifting and Shift for nitro. Arrow keys also work. P or Escape pauses and R restarts.
+- **Audio** has engine and effects sliders and a mute option.
 
-Tap the graphics button on the mobile title screen to cycle profiles. Frame limits are targets. Resolution can decrease during a race to reduce GPU load.
+The graphics button cycles mobile profiles. Resolution can drop dynamically to reduce GPU load. Frame limits are targets.
 
 | Mode | Frame limit | Pixel budget |
 | --- | ---: | ---: |
@@ -54,15 +88,26 @@ Tap the graphics button on the mobile title screen to cycle profiles. Frame limi
 
 ## Development
 
-Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run build` to regenerate the portable `index.html`. The source lives in `src/`.
+Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run build` to produce the portable HTML. The Android WebView and desktop browser use the same assets and WebAssembly module. Rendering, menus, sound and input are implemented in JavaScript. The game draws cars with batched wheels and simplified distant models. Reusable particles, three pooled bottle models and instanced road sections limit per-frame work.
 
-- `npm run model` regenerates all four GLB files with Blender 4.3.2 on PATH. Rebuild the HTML after model changes.
-- `npm test` runs driving and collision checks, a simulation of all 200 car and event combinations, and a Chromium rendering test. Set `CHROME` if the executable path differs from `/usr/bin/chromium`.
-- `npm run mobile-test` tests simultaneous touch input, steering slides, screen rotation, pause and graphics modes.
-- `npm run tour-test` checks the garage, stage selection, controls, layout editing and persistence. Screenshots are written to `test-output/`.
-- `node tests/sound.cjs` renders the four engine profiles offline and checks the sample levels and pause behavior.
+- `npm run physics` uses Zig 0.13.0 as a cross-compiler. Set `ZIG` to the executable path if needed. It compiles the C11 vehicle contact solver and C++17 driving simulation to WebAssembly, then regenerates `src/drive.generated.js`. The checked-in file lets normal builds run without Zig. Physics substeps are at most 1/120 second. Each race owns a fixed block of WebAssembly memory shared with JS through typed views.
+- `npm run model` regenerates all seven GLBs with Blender 4.3.2 on PATH. Rebuild the HTML after asset or physics changes.
+- `npm test` checks the models, driving dynamics, collisions, all 350 car and event combinations using a test-only controller, and Chromium rendering. Set `CHROME` if the executable differs from `/usr/bin/chromium`.
+- `npm run tilt-test` uses simulated inputs to test landscape and portrait direction, calibration, saved controls, permission-independent fallback and sensor subscription changes. Test on a physical phone to measure real motion response.
+- `node tests/benchmark.mjs /path/to/v2` compares the median time for 120,000 simulation steps on each version’s own first route. It does not measure graphics or phone FPS.
+- `npm run mobile-test` checks manual launch, bottle collection, boost, simultaneous touch, steering slides, a wreck, rotation, pause and graphics budgets.
+- `npm run tour-test` checks the garage, stage selection, controls, layout editing and persistence. Screenshots go to `test-output/`.
+- `node tests/sound.cjs` renders all seven cars offline and checks signal levels and pause behavior.
 - `android/build.sh` builds and verifies `dist/Redline-Coast.apk`. Set `ANDROID_HOME` with SDK platform 35 and build tools 35.0.0 installed. Use JDK 17 or 21 and zip/unzip. Set `ECJ` to the Eclipse compiler JAR to use it instead of javac. The script creates an ignored local test key in `dist/`. Keep it private. Updating an installed APK requires the same signing key.
 
 ## Asset credits
 
-The asphalt and cliff textures come from Poly Haven under [CC0](https://polyhaven.com/license). See [Asphalt 02](https://polyhaven.com/a/asphalt_02) and [Cliff Side](https://polyhaven.com/a/cliff_side). The build includes Three.js, fflate, Barlow and Barlow Condensed with license notices in the generated HTML.
+Surface photos from Poly Haven are [CC0](https://polyhaven.com/license). The game uses [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Cliff Side](https://polyhaven.com/a/cliff_side), [Road Damaged Clean](https://polyhaven.com/a/road_damaged_clean), [Asphalt Snow](https://polyhaven.com/a/asphalt_snow), [Rock Face 03](https://polyhaven.com/a/rock_face_03) and [Red Bricks 04](https://polyhaven.com/a/red_bricks_04).
+
+Audio samples from OpenGameArt are [CC0](https://creativecommons.org/publicdomain/zero/1.0/) and converted to mono 24 kHz PCM for offline playback.
+
+- [Racing car engine sound loops](https://opengameart.org/content/racing-car-engine-sound-loops) by domasx2, loops 0, 2 and 4 derived from public-domain car audio.
+- [Car engine Start Up 02](https://opengameart.org/content/car-engine-start-up-02) by looneybits.
+- [Crash Collision](https://opengameart.org/content/crash-collision) by qubodup.
+
+The build includes Three.js, fflate, Barlow and Barlow Condensed with license notices in the generated HTML.

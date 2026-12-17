@@ -50,9 +50,10 @@ const fs = require('node:fs')
     await snap('wide')
     await page.tap('#start')
     await page.waitForSelector('[data-mode=run]', { timeout: 70000 })
-    await page.waitForFunction(
-      () => Number(document.querySelector('#speed').textContent) > 70,
-    )
+    await page.waitForTimeout(900)
+    assert.equal(await page.innerText('#speed'), '000')
+    assert.equal(await page.innerText('#time'), '0:00.00')
+    await snap('grid')
     const client = await page.context().newCDPSession(page)
     const point = async (name, id) => {
       const b = await page.locator('[data-key=' + name + ']').boundingBox()
@@ -63,11 +64,31 @@ const fs = require('node:fs')
     const left = await point('left', 1),
       right = await point('right', 1),
       boost = await point('boost', 2)
+    await send('touchStart', await point('gas', 2))
+    await page.waitForFunction(
+      () => Number(document.querySelector('#speed').textContent) > 70,
+    )
+    await page.waitForFunction(() =>
+      document.querySelector('#items').textContent.includes('10 PTS'),
+    )
+    await send('touchMove', boost)
+    await page.waitForFunction(
+      () => Number(document.querySelector('#speed').textContent) > 166,
+    )
+    await snap('boost')
+    await page.evaluate(() => {
+      const notice = document.querySelector('#notice')
+      window.wreckSeen = false
+      new MutationObserver(() => {
+        if (notice.textContent.includes('WRECK')) window.wreckSeen = true
+      }).observe(notice, { childList: true })
+    })
     await send('touchStart', left, boost)
     await page.waitForSelector('[data-key=boost].active')
     await page.waitForSelector('[data-key=left].active')
     await send('touchMove', right, boost)
     await page.waitForSelector('[data-key=right].active')
+    await page.waitForFunction(() => window.wreckSeen)
     await snap('drive')
     await send('touchEnd')
     assert.equal(await page.locator('#touch .active').count(), 0)

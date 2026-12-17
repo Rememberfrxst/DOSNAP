@@ -9,6 +9,7 @@ const assert = require('node:assert/strict')
   try {
     const page = await browser.newPage()
     const script = buildSync({
+      loader: { '.wav': 'binary' },
       stdin: {
         contents:
           "import {Sound} from './src/audio.js'; import {Race} from './src/race.js'; window.Sound=Sound; window.Race=Race;",
@@ -20,7 +21,7 @@ const assert = require('node:assert/strict')
     await page.addScriptTag({ content: script })
     const results = await page.evaluate(async () => {
       const readings = []
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 7; i++) {
         const context = new OfflineAudioContext(1, 44100 * 5, 44100)
         window.AudioContext = function () {
           return context
@@ -28,6 +29,7 @@ const assert = require('node:assert/strict')
         const s = new window.Sound({ effects: 83, engine: 80, mute: false }),
           r = new window.Race(i)
         s.open()
+        s.startCar()
         const pending = context.suspend(0.025)
         const output = context.startRendering()
         await pending

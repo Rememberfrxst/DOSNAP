@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 const meshes = new Set()
-for (const model of ['r6', 's8', 'vela', 'avant']) {
+for (const model of ['r6', 's8', 'vela', 'avant', 'rossa', 'iron', 'nova']) {
   const file = readFileSync('art/' + model + '.glb')
   assert.equal(file.toString('ascii', 0, 4), 'glTF')
   assert.equal(file.readUInt32LE(8), file.length)
@@ -22,5 +22,5 @@ for (const model of ['r6', 's8', 'vela', 'avant']) {
     .digest('hex')
   meshes.add(hash)
 }
-assert.equal(meshes.size, 4)
-console.log('Four distinct chassis, each with four independent wheels')
+assert.equal(meshes.size, 7)
+console.log('Seven distinct chassis, each with four independent wheels')

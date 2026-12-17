@@ -5,7 +5,7 @@ const read = (f) => readFileSync(f, 'utf8')
 const code = await build({
   entryPoints: ['src/main.js'],
   bundle: true,
-  loader: { '.jpg': 'dataurl' },
+  loader: { '.webp': 'dataurl', '.wav': 'binary', '.jpg': 'dataurl' },
   minify: true,
   write: false,
   plugins: [

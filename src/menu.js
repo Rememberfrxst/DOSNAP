@@ -4,8 +4,11 @@ const $ = (id) => document.getElementById(id),
 const defaults = {
   id: 0,
   car: 0,
-  paint: [null, null, null, null],
-  auto: true,
+  paint: models.map(() => null),
+  auto: false,
+  steering: 'Buttons',
+  range: 24,
+  centres: {},
   side: 'Left',
   sensitivity: 100,
   assist: 74,
@@ -28,11 +31,18 @@ const defaults = {
 const fresh = () => JSON.parse(JSON.stringify(defaults))
 export const prefs = fresh()
 try {
-  Object.assign(prefs, JSON.parse(localStorage.redline2 || '{}'))
+  if (localStorage.redline3)
+    Object.assign(prefs, JSON.parse(localStorage.redline3))
+  else if (localStorage.redline2) {
+    const old = JSON.parse(localStorage.redline2)
+    // v2 used automatic throttle and a different track length. Keep clears and customization.
+    Object.assign(prefs, old, { auto: false, layout: {} })
+    for (const rec of Object.values(prefs.records)) delete rec.time
+  }
 } catch {}
 export function save() {
   try {
-    localStorage.redline2 = JSON.stringify(prefs)
+    localStorage.redline3 = JSON.stringify(prefs)
   } catch {}
 }
 export const idLabel = (n) => String(n + 1).padStart(2, '0')
@@ -58,6 +68,14 @@ export function layout() {
   }
 }
 let waiting = null
+// Compact overview sampled from the exact racing line of each event.
+function trace(l) {
+  const ys = Array.from({ length: 70 }, (_, i) => l.center((l.length * i) / 69))
+  const low = Math.min(...ys),
+    span = Math.max(...ys) - low
+  const points = ys.map((y, i) => [i * 2 + 3, 4 + ((y - low) * 26) / span])
+  return `<svg class="trace" viewBox="0 0 144 38"><polyline points="${points.join(' ')}"/><circle cx="3" cy="${points[0][1]}" r="2.5"/><circle cx="141" cy="${points[69][1]}" r="2.5"/></svg>`
+}
 export function menu(actions) {
   const drawer = $('drawer'),
     content = $('content')
@@ -79,6 +97,15 @@ export function menu(actions) {
     $('location').innerHTML = first + '<br><em>' + last + '</em>'
     $('distance').textContent = lvl.km.toFixed(1) + ' KM'
     $('goal').textContent = lvl.goal.toUpperCase()
+    $('routeName').textContent =
+      lvl.course.toUpperCase() + '   /   ' + lvl.sky.toUpperCase()
+    $('costars').textContent =
+      '★ ' +
+      Object.values(prefs.records).reduce(
+        (n, r) => n + (r.stars || (r.clear ? 1 : 0)),
+        0,
+      ) +
+      ' / 150'
     $('currentCar').innerHTML =
       '<small>' +
       m.type.toUpperCase() +
@@ -87,6 +114,8 @@ export function menu(actions) {
       ' ›'
     $('sound').classList.toggle('muted', prefs.mute)
     layout()
+    body.classList.toggle('tiltMode', prefs.steering === 'Tilt')
+    actions.tilt.sync()
   }
   function open(name) {
     drawer.hidden = false
@@ -111,7 +140,7 @@ export function menu(actions) {
     const m = models[prefs.car]
     const selected = prefs.paint[prefs.car] ?? m.color
     content.innerHTML = `<div id="showroom" aria-label="Drag to rotate the car"></div>
-    <div class="spec"><small>0${prefs.car + 1} / 04 &nbsp; • &nbsp; ${m.type.toUpperCase()}</small>
+    <div class="spec"><small>${idLabel(prefs.car)} / ${idLabel(models.length - 1)} &nbsp; • &nbsp; ${m.type.toUpperCase()}</small>
     <h3>${m.name.toUpperCase()}</h3>
     <p>${m.cyl} CYL &nbsp; · &nbsp; ${m.mass} KG &nbsp; · &nbsp; ${Math.round(m.top * 3.6)} KM/H</p>
     ${[
@@ -150,7 +179,7 @@ export function menu(actions) {
     }
   }
   function switchCar(delta) {
-    prefs.car = (prefs.car + 4 + delta) % 4
+    prefs.car = (prefs.car + models.length + delta) % models.length
     save()
     garage()
   }
@@ -168,15 +197,16 @@ export function menu(actions) {
      .map((l) => {
        const record = prefs.records[l.id]
        return `<button data-level="${l.id}" class="${prefs.id === l.id ? 'selected' : ''}">
-       <small>${idLabel(l.id)} ${record?.clear ? '✓' : ''}</small>
-       <strong>${l.mode.toUpperCase()}</strong>
+       <small>${idLabel(l.id)} ${record?.clear ? '★'.repeat(record.stars || 1) : ''}</small>
+       ${trace(l)}<strong>${l.mode.toUpperCase()}</strong>
+       <em>${l.course} · ${l.sky}</em>
        <span>${l.goal}</span>
-       <span>${l.km.toFixed(1)} km</span>
-       <b>${record ? 'PB ' + record.time.toFixed(2) + ' s' : '—'}</b>
+       <span>${l.km.toFixed(1)} km · ★ ${Math.ceil(l.km * 2)}</span>
+       <b>${record?.time ? 'PB ' + record.time.toFixed(2) + ' s' : '—'}</b>
       </button>`
      })
      .join('')}</div>
-   <div class="details"><span>${area.land.toUpperCase()} / ${area.sky.toUpperCase()}</span><span>${medals} / 50 CLEARED</span></div>`
+   <div class="details"><span>${area.name.toUpperCase()}  /  REGION ${idLabel(zone)}</span><span>${medals} / 50 CLEARED</span></div><p class="starHelp">★ Clear the goal &nbsp; +★ No wrecks &nbsp; +★ Collect the bottle count beside ★ on each level</p>`
     $('prev').onclick = () => {
       zone = (zone + 9) % 10
       events()
@@ -200,7 +230,7 @@ export function menu(actions) {
     )
   }
   function slider(key, label, min, max) {
-    return `<label>${label}<input type="range" min="${min}" max="${max}" data-opt="${key}" value="${prefs[key]}"><output>${prefs[key]}%</output></label>`
+    return `<label>${label}<input type="range" min="${min}" max="${max}" data-opt="${key}" value="${prefs[key]}"><output>${prefs[key]}${key === 'range' ? '°' : '%'}</output></label>`
   }
   function choice(key, label, values) {
     return `<label>${label}<select data-opt="${key}">${values.map(([v, title]) => `<option value="${v}" ${v === prefs[key] ? 'selected' : ''}>${title}</option>`).join('')}</select></label>`
@@ -211,8 +241,13 @@ export function menu(actions) {
     const tabs = ['Driving', 'Touch', 'Keys', 'Audio']
     const options = {
       Driving:
+        `<div class="steerModes"><strong>Steering</strong><button id="buttonsMode" class="${prefs.steering === 'Buttons' ? 'chosen' : ''}">‹ &nbsp; BUTTONS &nbsp; ›</button><button id="tiltMode" class="${prefs.steering === 'Tilt' ? 'chosen' : ''}"><svg viewBox="0 0 28 28"><rect x="5" y="8" width="18" height="12" rx="2" transform="rotate(-18 14 14)"/><path d="M3 9Q5 3 13 3M15 25Q23 25 25 18"/></svg>TILT</button></div>` +
+        (prefs.steering === 'Tilt'
+          ? `<div class="calibrate"><div>Hold your phone level<br><span id="tiltStatus">Listening…</span></div><button id="zeroTilt">SET CENTER</button></div>` +
+            slider('range', 'Full turn at', 12, 42)
+          : '') +
         slider('sensitivity', 'Steering sensitivity', 50, 150) +
-        slider('assist', 'Corner assist', 0, 100) +
+        slider('assist', 'Steering damping', 0, 100) +
         choice('camera', 'Camera', [
           ['Chase', 'Chase'],
           ['Far', 'Wide'],
@@ -247,6 +282,23 @@ export function menu(actions) {
         slider('effects', 'Effects', 0, 100),
     }
     content.innerHTML = `<div class="tabs">${tabs.map((t) => `<button class="${tab === t ? 'chosen' : ''}" data-tab="${t}">${t}</button>`).join('')}</div><div class="options">${options[tab]}</div><button id="defaults">RESET SETTINGS</button>`
+    if ($('tiltMode')) {
+      $('tiltMode').onclick = () => {
+        prefs.steering = 'Tilt'
+        actions.tilt.permit()
+        save()
+        settings()
+        refresh()
+      }
+      $('buttonsMode').onclick = () => {
+        prefs.steering = 'Buttons'
+        save()
+        settings()
+        refresh()
+      }
+      if ($('zeroTilt')) $('zeroTilt').onclick = actions.tilt.zero
+    }
+    actions.tilt.sync()
     content.querySelectorAll('[data-tab]').forEach(
       (b) =>
         (b.onclick = () => {
@@ -260,7 +312,8 @@ export function menu(actions) {
           const key = el.dataset.opt
           if (el.type === 'range') {
             prefs[key] = +el.value
-            el.nextElementSibling.value = el.value + '%'
+            el.nextElementSibling.value =
+              el.value + (key === 'range' ? '°' : '%')
           } else
             prefs[key] =
               typeof prefs[key] === 'boolean' ? el.value === 'true' : el.value

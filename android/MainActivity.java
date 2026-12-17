@@ -2,6 +2,13 @@ package com.dosnap.redlinecoast;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.os.SystemClock;
+import android.view.Surface;
+import android.webkit.JavascriptInterface;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebResourceRequest;
@@ -11,6 +18,54 @@ import android.webkit.WebViewClient;
 
 public final class MainActivity extends Activity {
     private WebView game;
+
+    private final Steering steering = new Steering();
+    private boolean foreground;
+
+    // Only the offline asset can use this interface. Expose a single display-relative
+    // roll angle and subscribe only during an opted-in driving or calibration session.
+    private final class Steering implements SensorEventListener {
+        SensorManager sensors;
+        Sensor gravity;
+        boolean requested, listening;
+        volatile double angle;
+        volatile long last;
+
+        void init() {
+            sensors = (SensorManager) getSystemService(SENSOR_SERVICE);
+            if (sensors == null) return;
+            gravity = sensors.getDefaultSensor(Sensor.TYPE_GRAVITY);
+            if (gravity == null) gravity = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        }
+        @JavascriptInterface public void enable(final boolean enabled) {
+            runOnUiThread(new Runnable() { public void run() { requested = enabled; update(); } });
+        }
+        void update() {
+            boolean active = requested && foreground && gravity != null;
+            if (active == listening) return;
+            last = 0;
+            if (active) listening = sensors.registerListener(this, gravity, SensorManager.SENSOR_DELAY_GAME);
+            else {
+                sensors.unregisterListener(this);
+                listening = false;
+            }
+        }
+        @JavascriptInterface public double read() {
+            long t = last;
+            return t == 0 || SystemClock.elapsedRealtime() - t > 600 ? 999 : angle;
+        }
+        @Override public void onSensorChanged(SensorEvent e) {
+            float x = e.values[0], y = e.values[1], z = e.values[2];
+            double norm = Math.sqrt(x*x + y*y + z*z);
+            if (norm < 6 || norm > 14) return;
+            int orient = getWindowManager().getDefaultDisplay().getRotation();
+            double across = orient == Surface.ROTATION_90 ? y :
+                orient == Surface.ROTATION_270 ? -y : orient == Surface.ROTATION_180 ? x : -x;
+            angle = Math.toDegrees(Math.asin(across / norm));
+            last = SystemClock.elapsedRealtime();
+        }
+        @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -30,6 +85,8 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
+        steering.init();
+        game.addJavascriptInterface(steering, "CoastSteering");
         setContentView(game);
         game.loadUrl("file:///android_asset/index.html");
     }
@@ -58,11 +115,15 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         game.evaluateJavascript("window.dispatchEvent(new Event('blur'))",null);
+        foreground = false;
+        steering.update();
         game.onPause();
         super.onPause();
     }
     @Override protected void onResume() {
         super.onResume();
+        foreground = true;
+        steering.update();
         game.onResume();
     }
     @Override protected void onDestroy() {

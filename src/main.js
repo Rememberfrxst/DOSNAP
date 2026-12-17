@@ -1,12 +1,14 @@
+import { createTilt } from './tilt.js'
 import { menu as setupMenu, prefs, save, idLabel } from './menu.js'
 import { Sound } from './audio.js'
-import { passed, objective, levels } from './stages.js'
+import { passed, objective, stars } from './stages.js'
 import { phone as mobile, display, touchControls } from './mobile.js'
 import * as T from 'three'
 import { Race, finish, clamp, heading, grade, setStage, stage } from './race.js'
 import { world, trackPos, disposeTrack } from './world.js'
 import { effects, trails } from './effects.js'
-import { cars, initPads } from './cars.js'
+import { cars } from './cars.js'
+import { initBottles } from './bottles.js'
 
 const $ = (id) => document.getElementById(id),
   body = document.body
@@ -15,6 +17,7 @@ setStage(prefs.id)
 const pressed = new Set(),
   touch = touchControls()
 const sound = new Sound(prefs)
+const tilt = createTilt(prefs, save)
 let mode = 'loading',
   race = new Race(prefs.car),
   count = 3,
@@ -35,6 +38,7 @@ function select(id) {
 function change(next) {
   resetClock = true
   mode = body.dataset.mode = next
+  tilt.sync()
   if (['pause', 'finish', 'menu'].includes(next)) {
     pressed.clear()
     touch.clear()
@@ -42,6 +46,7 @@ function change(next) {
       .querySelectorAll('.active')
       .forEach((b) => b.classList.remove('active'))
     $('impact').style.opacity = 0
+    $('surge').style.opacity = 0
   }
   sound.play(race, mode)
 }
@@ -52,6 +57,7 @@ function start() {
   race = new Race(prefs.car)
   count = 3
   change('count')
+  sound.startCar()
   sound.beep(410)
 }
 function pause() {
@@ -76,12 +82,45 @@ function clock(t) {
     String(Math.floor(t * 100) % 100).padStart(2, '0')
   )
 }
+function notice(r) {
+  if (mode === 'count') return ''
+  if (r.crash) return 'WRECK   /   RESET ' + r.crash.toFixed(1)
+  if (r.hit) return 'IMPACT'
+  if (r.wall) return r.wall < 0 ? 'STEER RIGHT  ❯❯' : '❮❮  STEER LEFT'
+  if (r.shield)
+    return (
+      'SHIELD   /   ' +
+      (r.started
+        ? r.shield.toFixed(1)
+        : mobile.matches
+          ? 'HOLD GAS'
+          : 'ACCELERATE')
+    )
+  if (r.flash)
+    return (
+      ['NITRO', 'SUPER NITRO', 'REPAIR'][r.lastKind] +
+      (r.chain > 1 ? '  ×' + r.chain : '')
+    )
+  if (r.nearMiss) return 'NEAR MISS'
+  if (r.splitUntil > r.time) return 'GATE ' + r.sector + '   /   ' + r.split
+  if (r.drift) return 'DRIFT'
+  if (r.boost) return 'NITRO'
+  if (r.v < 1)
+    return mobile.matches
+      ? prefs.auto
+        ? 'RELEASE BRAKE'
+        : 'HOLD GAS'
+      : 'ACCELERATE'
+  return r.time < 0.85 ? 'GO!' : ''
+}
 function finishRace() {
   const clear = passed(race),
     prev = prefs.records[stage.id]
-  const best = !prev || race.time < prev.time
+  const best = !prev?.time || race.time < prev.time
   prefs.records[stage.id] = {
     clear: clear || !!prev?.clear,
+    stars: Math.max(stars(race), prev?.stars || (prev?.clear ? 1 : 0)),
+    points: Math.max(race.coins, prev?.points || 0),
     time: best ? race.time : prev.time,
   }
   save()
@@ -89,12 +128,20 @@ function finishRace() {
     idLabel(stage.id) + ' / ' + stage.name.toUpperCase()
   $('title').textContent = clear ? 'CLEARED' : 'TRY AGAIN'
   $('summary').textContent =
+    (clear ? '★'.repeat(stars(race)) + '   •   ' : '') +
     objective(race) +
     (stage.solo ? '' : '  •  P' + race.rank) +
     '\n' +
     clock(race.time) +
     '   •   ' +
-    (best ? 'PERSONAL BEST' : 'BEST ' + clock(prev.time))
+    (best ? 'PERSONAL BEST' : 'BEST ' + clock(prev.time)) +
+    '\n' +
+    race.picked +
+    ' BOTTLES   •   ' +
+    race.coins +
+    ' PTS   •   ' +
+    race.crashes +
+    ' WRECKS'
   $('resume').textContent = clear && stage.id < 49 ? 'NEXT LEVEL' : 'RACE AGAIN'
   change('finish')
   sound.beep(clear ? 880 : 240, 0.65)
@@ -207,21 +254,14 @@ async function init() {
   const fx = effects(scene, cam),
     rubber = trails(scene)
   const fleet = await cars(scene)
-  let scenery, pads, track
+  const bottles = initBottles(scene)
+  let scenery, track
   loadTrack = () => {
     if (track) disposeTrack(track)
-    if (pads) {
-      pads.removeFromParent()
-      for (const p of pads.children) {
-        p.material.dispose()
-        p.geometry.dispose()
-      }
-    }
     track = new T.Group()
     scene.add(track)
     scenery = world(track)
     scene.fog = track.fog
-    pads = initPads(scene, race.pads)
     const dark = stage.sky === 'night',
       overcast = stage.sky === 'rain'
     sun.intensity = dark ? 0.45 : overcast ? 0.85 : 2.15
@@ -232,6 +272,7 @@ async function init() {
   }
   loadTrack()
   ui = setupMenu({
+    tilt,
     select,
     release,
     spin: (delta) => (rotate += delta),
@@ -255,7 +296,9 @@ async function init() {
     t = 0,
     due = 0,
     lastMode = '',
-    lastHud = -1
+    lastHud = -1,
+    heldFor = 0,
+    lastDirection = 0
   // Reset the scheduler when returning from a suspended frame.
   addEventListener('focus', () => {
     last = performance.now()
@@ -279,6 +322,13 @@ async function init() {
     last = now
     if (mode === 'run') screenProfile.sample(dt)
     const controls = input()
+    // Make brief digital taps precise while retaining full lock on a long hold.
+    const direction = Number(controls.right) - Number(controls.left)
+    heldFor = direction && direction === lastDirection ? heldFor + dt : 0
+    lastDirection = direction
+    controls.axis = direction * (0.48 + 0.52 * Math.min(1, heldFor / 0.24))
+    const roll = tilt.sample(dt)
+    if (!direction) controls.axis = roll
     t += dt
     if (mode === 'count') {
       let before = Math.ceil(count)
@@ -287,8 +337,14 @@ async function init() {
       $('count').textContent = Math.ceil(count)
       if (count <= 0) change('run')
     } else if (mode === 'run') {
-      const n = Math.ceil(dt * 120)
-      for (let j = 0; j < n; j++) race.step(dt / n, controls)
+      race.step(dt, controls)
+      const gate = Math.floor((4 * race.s) / finish)
+      if (gate > race.sector && gate < 4) {
+        race.sector = gate
+        race.split = clock(race.time)
+        race.splitUntil = race.time + 1.25
+        sound.beep(730, 0.26)
+      }
       if (race.s >= finish) finishRace()
     }
     if (mode !== 'menu') sound.play(race, mode, controls)
@@ -304,10 +360,9 @@ async function init() {
       0,
       prefs.paint[prefs.car] ?? undefined,
     )
-    let bot = 0
-    for (let i = 0; i < fleet.length; i++) {
-      if (i === prefs.car) continue
-      const b = race.bots[bot++]
+    for (let j = 1; j < fleet.length; j++) {
+      const i = (prefs.car + j) % fleet.length
+      const b = race.bots[j - 1]
       fleet[i](
         b,
         dt,
@@ -316,10 +371,7 @@ async function init() {
         b ? b.s - s : 0,
       )
     }
-    pads.children.forEach((m, i) => {
-      const p = race.pads[i]
-      m.visible = !menu && !p.used && p.s > s - 7 && p.s < s + 260
-    })
+    bottles(race, t, !menu)
     if (menu) {
       const angle =
         -heading(0) +
@@ -346,24 +398,33 @@ async function init() {
       )
     } else {
       cam.clearViewOffset()
-      const hood = prefs.camera === 'Hood',
-        far = prefs.camera === 'Far'
+      const hood = prefs.camera === 'Hood' && !race.crash,
+        far = prefs.camera === 'Far' || race.crash
       const target =
         (portrait ? 78 : hood ? 72 : 58) + v * 0.097 + (boost ? 9 : 0)
       cam.fov += (target - cam.fov) * (1 - Math.exp(-dt * 6))
       const chase = trackPos(
-        s - (far ? 9 : 6.75) - (portrait ? 2 : 0),
-        x * 0.91,
+        s - (far ? 9.6 : 7.52) - (portrait ? 2 : 0),
+        clamp(x * 0.97 - Math.sin(race.angle) * 3.1, -9.83, 9.83),
         (far ? 4.55 : 3.04) + v * 0.004,
       )
       cam.position.copy(chase)
-      cam.position.x += hit * (Math.random() - 0.5) * 0.4
-      cam.lookAt(trackPos(s + 12, x * 0.82, 1.09))
+      cam.position.x += hit * (Math.random() - 0.5) * 0.62
+      cam.position.y +=
+        hit * (Math.random() - 0.5) * 0.47 +
+        Math.sin(race.travel * 1.8) * v * 0.0002
+      cam.lookAt(
+        trackPos(
+          s + 12,
+          x * 0.94 + clamp(Math.sin(race.angle) * 7, -3.75, 3.75),
+          0.76,
+        ),
+      )
       if (hood) {
         cam.position.copy(trackPos(s + 1.22, x, 1.39))
         cam.lookAt(trackPos(s + 23, x + race.yaw * 9, 0.1))
       }
-      cam.rotateZ(-vx * 0.0029)
+      cam.rotateZ(-vx * 0.0022 + hit * 0.06 * Math.sin(time * 42))
       if (now - lastHud > 45 || mode === 'finish' || time === 0) {
         lastHud = now
         $('posLabel').textContent = stage.solo ? 'LEVEL' : 'POS'
@@ -378,27 +439,27 @@ async function init() {
           .padStart(3, '0')
         $('nitro').style.width = charge + '%'
         $('bar').style.width = (s / finish) * 100 + '%'
-        $('notice').textContent =
-          mode === 'count'
-            ? ''
-            : time < 0.8
-              ? 'GO!'
-              : flash
-                ? 'NITRO +36'
-                : hit
-                  ? 'IMPACT'
-                  : drift
-                    ? 'DRIFT'
-                    : boost
-                      ? 'NITRO'
-                      : v < 1
-                        ? mobile.matches
-                          ? prefs.auto
-                            ? 'RELEASE BRAKE'
-                            : 'HOLD GAS'
-                          : 'ACCELERATE'
-                        : ''
-        $('impact').style.opacity = hit * 1.44
+        $('health').style.width = race.integrity + '%'
+        $('health').style.background =
+          race.integrity < 40 ? '#ff5a32' : 'var(--acid)'
+        $('items').textContent =
+          '⚡ ' + race.picked + '   ·   ' + race.coins + ' PTS'
+        $('status').textContent = 'BODY ' + Math.ceil(race.integrity) + '%'
+        const turn = heading(s) - heading(s + 28 + v * 0.67)
+        $('direction').textContent =
+          mode === 'run' &&
+          v > 12 &&
+          Math.abs(turn) > 0.048 &&
+          !race.crash &&
+          !race.wall
+            ? turn < 0
+              ? '❮❮  LEFT'
+              : 'RIGHT  ❯❯'
+            : ''
+        $('notice').textContent = notice(race)
+        $('impact').style.opacity = Math.min(1, hit * 1.38)
+        $('surge').style.opacity =
+          mode === 'run' ? (boost ? 0.63 : flash * 0.5) : 0
       }
     }
     cam.updateProjectionMatrix()

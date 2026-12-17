@@ -1,16 +1,36 @@
+import { districts } from './districts.js'
+import winterRoad from '../art/asphalt_snow.webp'
+import weatheredRoad from '../art/road_damaged_clean.webp'
+import rockPhoto from '../art/rock_face_03.webp'
+import masonry from '../art/red_bricks_04.webp'
 import roadPhoto from '../art/asphalt_02.jpg'
 import cliffPhoto from '../art/cliff_side.jpg'
 import * as T from 'three'
-import { center, height, heading, finish, bend, stage } from './race.js'
+import { center, height, heading, slope, finish, bend, stage } from './race.js'
 const { sin, cos, PI } = Math
 const textureLoader = new T.TextureLoader()
 const asphalt = textureLoader.load(roadPhoto)
 const cliffDiffuse = textureLoader.load(cliffPhoto)
-for (const map of [asphalt, cliffDiffuse]) {
+const worn = textureLoader.load(weatheredRoad),
+  frost = textureLoader.load(winterRoad)
+const granite = textureLoader.load(rockPhoto),
+  bricks = textureLoader.load(masonry)
+const staticMaps = new Set([
+  asphalt,
+  cliffDiffuse,
+  worn,
+  frost,
+  granite,
+  bricks,
+])
+for (const map of staticMaps) {
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.anisotropy = 4
 }
 cliffDiffuse.repeat.set(3, 2)
+granite.repeat.set(2, 2)
+bricks.repeat.set(2, 3)
+bricks.colorSpace = T.SRGBColorSpace
 
 let seed = 982
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -39,11 +59,9 @@ export function plane(map, w, h, parent, x, y, z, flat = false) {
   return obj
 }
 export function trackPos(s, x = 0, y = 0) {
-  return new T.Vector3(
-    center(s) + x * cos(heading(s)),
-    height(s) + y,
-    -s - x * sin(heading(s)),
-  )
+  const k = slope(s),
+    offset = x / Math.sqrt(1 + k * k)
+  return new T.Vector3(center(s) + offset, height(s) + y, -s + offset * k)
 }
 const vertex = `
 varying vec3 pos;
@@ -67,6 +85,11 @@ uniform vec3 haze;
 uniform float night;
 uniform float rain;
 uniform float snow;
+uniform float urban;
+uniform float country;
+uniform sampler2D surfaceMap;
+uniform float routeLength;
+uniform float tubeOffset;
 uniform float noon;
 uniform vec3 horizon;
 uniform vec3 zenith;
@@ -86,7 +109,7 @@ void main(){
  float h=max(d.y,0.);
  float r=length(d-sun);
  vec3 c=mix(horizon,zenith,smoothstep(.02,.52,h));
- vec2 uv=d.xz/(h+.04)*vec2(6.,18.);
+ vec2 uv=d.xz/(h+.04)*vec2(6.,18.)+vec2(time*.065,0.);
  float n=noise(uv)*.45+noise(uv*2.27)*.28+noise(uv*5.1)*.16+noise(uv*13.)*.09;
  c=mix(c,mix(vec3(1.,.875,.83),vec3(1.),noon),smoothstep(.41,.69,n)*smoothstep(.05,.26,h)*.59*(1.-night));
  c+=vec3(1.,.58,.245)*.114/(r+.067)*(1.-night)*(1.-rain)*(1.-.66*noon);
@@ -112,6 +135,7 @@ void main(){
  float x=abs(vUv.x),s=vUv.y;
  vec2 uv=vUv;
  vec3 aggregate=texture2D(asphalt,uv*.155).rgb;
+ vec3 overlay=texture2D(surfaceMap,uv*.081).rgb;
  float grit=texture2D(grain,uv*.18,-1.5).r;
  float wet=noise(uv*vec2(1.98,.55))*.64+noise(uv*vec2(9.,1.9))*.36;
  float fine=noise(uv*37.);
@@ -119,7 +143,17 @@ void main(){
  vec3 c=mix(vec3(.173,.174,.197),vec3(.246,.25,.285),wet);
  c+=(aggregate-.347)*.68+.096*(grit-.5)+.06*(fine-.5)-tracks*.031;
  c*=.9+.19*texture2D(asphalt,uv.yx*.054).g;
- c+=snow*smoothstep(.41,.91,wet+pow(x*.095,3.))*.47;
+ float shoulder=smoothstep(7.65,10.18,x);
+ c+=(overlay.r-.44)*(.16+.12*country)*(1.-snow);
+ c*=1.-.12*max(0.,cos(x*2.41))*smoothstep(.25,.74,wet);
+ c=mix(c,vec3(.77,.84,.96)*(.58+.45*overlay.r),snow*clamp(smoothstep(.38,.89,wet+overlay.r*.28)+shoulder*.65,0.,1.));
+ c=mix(c,vec3(.61,.48,.3),country*shoulder*wet*.44);
+ if(urban>.5){
+    float block=mod(s,80.);
+    float shadow=smoothstep(1.,4.,block)*(1.-smoothstep(54.,59.,block));
+    c*=1.-.3*shadow*(1.-night);
+    c+=vec3(.1,.48,.45)*rain*wet*.36*pow(.5+.5*cos(s*.07854),4.);
+ }
  // Repaired seams, lamp shadows and expansion joints.
  float crack=abs(mod(x+.16*noise(uv*.61)+.052*fine,4.3)-2.15);
  c*=1.-.27*(1.-smoothstep(.008,.03,crack))*(1.-smoothstep(2.,37.,dist));
@@ -140,7 +174,38 @@ void main(){
  float line=1.-smoothstep(.057,.091,abs(mod(x+2.6,5.2)-2.6));
  float markings=max(line*step(mod(s,11.),4.)*step(x,9.),1.-smoothstep(.075,.11,abs(x-9.92)));
  c=mix(c,vec3(.96,.951,.87),markings*(.54+grit*.38)*(1.-smoothstep(60.,160.,dist)));
- if(x>10.15)c=mix(vec3(.2,.2,.23),vec3(.99,.51,.1),step(mod(s,6.),3.))*(.58+.46*grit);
+ if(urban>.5){
+   float crosswalk=mod(s,80.);
+   if(crosswalk>34.&&crosswalk<37.8&&x<9.6)c=mix(c,vec3(.93,.91,.85),(.42+.43*grit)*step(mod(uv.x,1.45),.79));
+   if(crosswalk>32.5&&crosswalk<32.97)c=mix(c,vec3(.9),.7);
+   if(x<.32)c=mix(c,vec3(1.,.68,.05),step(.089,x)*.88);
+   if(crosswalk>17.&&crosswalk<23.){
+     float lane=abs(mod(uv.x,5.2)-2.6);
+     float arrow=crosswalk<20.?step(lane,.16):step(lane,(23.-crosswalk)*.31);
+     c=mix(c,vec3(.9),arrow*(.53+.24*grit));
+   }
+ }
+ // Shoulder paint, worn curb blocks, grid slots and timing lines.
+ float edge=1.-smoothstep(.071,.106,abs(x-9.52));
+ c=mix(c,vec3(1.,.71,.14),edge*(.58+grit*.34));
+ if(x>10.12)c=mix(vec3(.96,.95,.84),vec3(.86,.104,.052),step(mod(s,5.),2.5))*(.65+.36*grit);
+ if(s>-4.&&s<44.){
+  float box=abs(mod(uv.x+2.6,5.2)-2.6);
+  float along=mod(s+8.,10.);
+  float grid=max(step(box,1.46)*step(along,.18),step(abs(box-1.41),.06)*step(along,2.2));
+  c=mix(c,vec3(1.,.968,.865),grid*(.46+grit*.43));
+ }
+ if(abs(s-routeLength)<1.4){
+  c=mix(c,vec3(mod(floor(uv.x/.7)+floor((s-routeLength)/.7),2.)),.79);
+ }
+ float gate=abs(mod(s+routeLength*.125,routeLength*.25)-routeLength*.125);
+ if(s>60.&&s<routeLength-50.&&gate<4.)c+=vec3(.03,.92,1.)*(1.-smoothstep(.05,.22,gate)+.15*exp(-gate))*wet;
+ float section=mod(s-tubeOffset,1280.);
+ float roof=smoothstep(5.,19.,section)*(1.-smoothstep(141.,155.,section));
+ c*=1.-.56*roof;
+ c+=roof*vec3(.082,.43,.62)*(.2+.8*pow(.5+.5*cos(section*.3927),3.))*wet;
+ c+=roof*beam*(1.-smoothstep(6.,37.,ahead))*smoothstep(1.8,4.,ahead)*.34;
+
  c*=1.-.49*smoothstep(9.25,10.65,x);
  gl_FragColor=vec4(mix(c,haze,smoothstep(65.,420.,dist)),1.);
 }`
@@ -150,9 +215,11 @@ export function world(scene) {
   const night = weather === 'night',
     rain = weather === 'rain',
     snow = land === 'snow',
-    city = land === 'city',
+    city = land === 'city' || land === 'nyc',
+    street = city || land === 'town',
+    mountain = land === 'mountain' || snow,
     desert = land === 'desert',
-    woods = land === 'pine' || snow
+    woods = land === 'pine' || mountain
   const rgb = (hex) => new T.Color(hex).convertLinearToSRGB()
   const palette = {
     day: [0xbce6ff, 0x2268ac],
@@ -184,6 +251,11 @@ export function world(scene) {
     night: { value: +night },
     rain: { value: +rain },
     snow: { value: +snow },
+    urban: { value: +street },
+    country: { value: +(land === 'village' || desert) },
+    surfaceMap: { value: snow ? frost : worn },
+    routeLength: { value: finish },
+    tubeOffset: { value: city ? 320 : woods ? 480 : desert ? 640 : 800 },
     noon: { value: +(weather === 'day') },
   }
   const sky = new T.Mesh(
@@ -253,8 +325,11 @@ export function world(scene) {
   })
   const windowMap = texture(256, 1024, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, w, h)
-    g.addColorStop(0, night ? '#372646' : rain ? '#708290' : '#ad7f95')
-    g.addColorStop(0.43, '#544768')
+    g.addColorStop(
+      0,
+      night ? '#372646' : rain ? '#708290' : city ? '#b1dbef' : '#ad7f95',
+    )
+    g.addColorStop(0.43, city && !night ? '#53778e' : '#544768')
     g.addColorStop(1, '#26263f')
     c.fillStyle = g
     c.fillRect(0, 0, w, h)
@@ -330,9 +405,72 @@ export function world(scene) {
       alphaTest: 0.39,
       side: T.DoubleSide,
     }),
-    stone = new T.MeshLambertMaterial({ map: cliffDiffuse, flatShading: true })
+    stone = new T.MeshLambertMaterial({
+      map: mountain ? granite : cliffDiffuse,
+      flatShading: true,
+    })
   const foliage = new T.PlaneGeometry(),
     boulder = new T.DodecahedronGeometry(1, 1)
+  // Snow settles on upward-facing rock and on exposed upper ridges.
+  function snowCover(material) {
+    if (!snow) return material
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'varying vec2 vIce;\n' +
+        shader.vertexShader.replace(
+          '#include <worldpos_vertex>',
+          `
+        #include <worldpos_vertex>
+        vec4 point=vec4(transformed,1.);
+        #ifdef USE_INSTANCING
+         point=instanceMatrix*point;
+        #endif
+        vIce=vec2((modelMatrix*point).y,normal.y);
+      `,
+        )
+      shader.fragmentShader =
+        'varying vec2 vIce;\n' +
+        shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
+        #include <map_fragment>
+        float cover=smoothstep(20.,72.,vIce.x+27.*vIce.y+diffuseColor.r*13.);
+        diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.5,.86,1.34),vec3(.72,.85,1.)*(.64+diffuseColor.r*.38),cover);
+      `,
+        )
+    }
+    return material
+  }
+  snowCover(stone)
+  const populate = districts({
+    texture,
+    trackPos,
+    structure,
+    luminous,
+    towers,
+    bricks,
+    rand,
+  })
+  const rotors = []
+  const flagTex = texture(128, 512, (c, w, h) => {
+    c.fillStyle = '#121225'
+    c.fillRect(0, 0, w, h)
+    c.fillStyle = night ? '#73f8ff' : '#d6fc34'
+    for (let i = 0; i < 3; i++) {
+      c.beginPath()
+      c.moveTo(0, i * 32)
+      c.lineTo(w, i * 32 + 34)
+      c.lineTo(w, i * 32 + 53)
+      c.lineTo(0, i * 32 + 19)
+      c.fill()
+    }
+    c.translate(86, 303)
+    c.rotate(-Math.PI / 2)
+    c.font = 'italic 900 75px sans-serif'
+    c.textAlign = 'center'
+    c.fillText('DOSNAP', 0, 0)
+  })
+  const flagMat = new T.MeshBasicMaterial({ map: flagTex, side: T.DoubleSide })
   const chunks = []
   for (let start = -160; start < finish + 200; start += 160) {
     const group = new T.Group()
@@ -378,8 +516,17 @@ export function world(scene) {
         uv.push(10.95 * side, s)
         if (s === start + 160) continue
         const edge = (ds, y) => trackPos(s + ds, side * 10.8, y)
-        beam(edge(0, 0.31), edge(2, 0.31), 0.42, 0x46415a, structure, 0.66)
-        beam(edge(0, 0.72), edge(2, 0.72), 0.22, 0x171729, structure, 0.119)
+        if (s % 4 === 0)
+          beam(
+            edge(0, 0.31),
+            edge(4, 0.31),
+            0.42,
+            street ? 0x888887 : snow ? 0xd8e8fa : 0x46415a,
+            structure,
+            0.66,
+          )
+        if (s % 4 === 0)
+          beam(edge(0, 0.72), edge(4, 0.72), 0.22, 0x171729, structure, 0.119)
         if (s % 6 === 0)
           beam(edge(0, 0.62), edge(2, 0.62), 0.447, 0xffb675, luminous, 0.063)
         if (s % 8 === 0) {
@@ -398,7 +545,7 @@ export function world(scene) {
             heading(s),
           )
         }
-        if (s % 32 === 0) {
+        if (s % (land === 'village' ? 96 : 32) === 0) {
           beam(edge(0, 0), edge(0, 8), 0.14, 0x24243a)
           beam(edge(0, 8), trackPos(s, side * 8, 8.58), 0.135, 0x24243a)
           beam(
@@ -411,7 +558,7 @@ export function world(scene) {
         }
         if (
           s % 12 === 0 &&
-          Math.abs(bend(s)) > 0.004 &&
+          Math.abs(bend(s)) > 0.0013 &&
           Math.sign(bend(s)) === side
         ) {
           for (let sign of [-1, 1])
@@ -431,10 +578,93 @@ export function world(scene) {
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     geo.setIndex(index)
     group.add(new T.Mesh(geo, roadMat))
+    // Open-sided galleries with repeating trusses and illuminated ribs.
+    if (start % 1280 === uniforms.tubeOffset.value) {
+      for (let j = 8; j <= 152; j += 8) {
+        const s = start + j
+        add(
+          structure,
+          trackPos(s, 0, 10.25),
+          [26, 0.88, 9.9],
+          0x272537,
+          heading(s),
+        )
+        for (const side of [-1, 1]) {
+          beam(
+            trackPos(s, side * 11.35, -0.8),
+            trackPos(s, side * 11.35, 8),
+            0.61,
+            0x333145,
+          )
+          beam(
+            trackPos(s, side * 11.35, 8),
+            trackPos(s, side * 7, 10),
+            0.59,
+            0x353143,
+          )
+          beam(
+            trackPos(s, side * 10.96, 0.77),
+            trackPos(s, side * 10.96, 7.8),
+            0.11,
+            night ? 0xff378c : 0x81e8ff,
+            luminous,
+          )
+        }
+        if (j % 16 === 0)
+          beam(
+            trackPos(s, -10, 9.18),
+            trackPos(s, 10, 9.18),
+            0.26,
+            0x80ecff,
+            luminous,
+          )
+      }
+    }
+    if (start >= 0 && start < finish) {
+      for (const side of [-1, 1])
+        for (let j = 4; j < 52; j += 12) {
+          const s = start + j
+          if (start !== 0 && start % 480 !== 0 && finish - s > 90) continue
+          const post = trackPos(s, side * 11.24, 0)
+          beam(post, trackPos(s, side * 11.24, 5.2), 0.065, 0x1e2432)
+          add(
+            flagMat,
+            trackPos(s, side * 11.76, 3.14),
+            [1.06, 4.16, 1],
+            0xffffff,
+            heading(s) - side * 0.42,
+            foliage,
+          )
+        }
+    }
+    // Wind power stations above the coastal cliffs and desert plains.
+    if (!street && !woods && start >= 0 && start % 480 === 320) {
+      const s = start + 86,
+        x = 61
+      const hub = trackPos(s, x, 43)
+      beam(trackPos(s, x, -28), hub, 1.37, 0xe4dfdb)
+      const rotor = new T.Group()
+      rotor.position.copy(hub)
+      rotor.rotation.order = 'YXZ'
+      rotor.rotation.y = heading(s) - 0.36
+      group.add(rotor)
+      rotors.push(rotor)
+      for (let i = 0; i < 3; i++) {
+        const blade = new T.Mesh(cube, structure)
+        blade.scale.set(0.83, 22, 0.34)
+        blade.rotation.z = (i * 2 * PI) / 3
+        blade.position.set(
+          -sin(blade.rotation.z) * 11,
+          cos(blade.rotation.z) * 11,
+          1.1,
+        )
+        rotor.add(blade)
+      }
+    }
     const bridge =
       land === 'palm'
         ? [0, 160, 1600, 1760, 3360, 3520].includes(start)
-        : city && start % 1120 === 640
+        : land === 'city' && start % 1120 === 640
     if (bridge) {
       const s = start + 78
       for (let side of [-1, 1]) {
@@ -487,6 +717,36 @@ export function world(scene) {
             rand() * 3,
             boulder,
           )
+          if (snow) {
+            add(
+              structure,
+              trackPos(s, side * 13, 0.1),
+              [4, 1.05, 12],
+              0xe7f4ff,
+              heading(s),
+            )
+          }
+          if (mountain && k % 2 === 0) {
+            const ridge = trackPos(s, side * (46 + rand() * 24), 10)
+            const h = 30 + rand() * 40
+            add(
+              stone,
+              ridge,
+              [22, h, 22],
+              snow ? 0xcddcf4 : 0xbba7a0,
+              rand() * 3,
+              boulder,
+            )
+            if (snow)
+              add(
+                stone,
+                ridge.clone().add(new T.Vector3(0, h * 0.75, 0)),
+                [16, h * 0.38, 16],
+                0xffffff,
+                rand() * 2,
+                boulder,
+              )
+          }
           if (desert && k % 4 === 0) {
             const h = 22 + rand() * 39
             const p = trackPos(s, side * (65 + rand() * 55), h / 2 - 15)
@@ -520,52 +780,8 @@ export function world(scene) {
             }
         }
       }
-    } else if (city) {
-      for (const side of [-1, 1])
-        for (let k = 0; k < 10; k++) {
-          const s = start + k * 16
-          const H = 25 + rand() * 93
-          add(
-            towers,
-            trackPos(s, side * 30, H / 2 - 14),
-            [18, H, 15],
-            0xffffff,
-            heading(s),
-          )
-          add(
-            structure,
-            trackPos(s, side * 18, -6),
-            [14, 11.6, 22],
-            0x232336,
-            heading(s),
-          )
-          const neon = (k + side) % 3 === 0 ? 0xff3490 : 0x61eaff
-          beam(
-            trackPos(s, side * 19, 0.1),
-            trackPos(s, side * 19, H * 0.55),
-            0.21,
-            neon,
-            luminous,
-          )
-          if (start % 640 === 320) {
-            beam(
-              trackPos(s, side * 11, 0),
-              trackPos(s, side * 11, 10),
-              0.98,
-              0x292535,
-            )
-            if (side === 1) {
-              beam(trackPos(s, -11, 10), trackPos(s, 11, 10), 1, 0x373343)
-              beam(
-                trackPos(s, -11, 9.45),
-                trackPos(s, 11, 9.45),
-                0.18,
-                neon,
-                luminous,
-              )
-            }
-          }
-        }
+    } else if (populate) {
+      populate(start, add, beam)
     } else {
       for (let i = 0; i < 16; i++) {
         const s = start + rand() * 160,
@@ -618,53 +834,57 @@ export function world(scene) {
           )
       }
     // Outlying islands have continuous profiles across chunk boundaries.
-    for (let side of [-1, 1])
-      for (let layer of [0, 1]) {
-        const verts = [],
-          edgeUV = [],
-          faces = []
-        for (let i = 0; i <= 40; i++) {
-          const s = start + i * 4,
-            u = s * 0.013 + side * 12 + layer * 45
-          const h =
-            (woods ? 74 : 24) +
-            layer * 31 +
-            14 * sin(u) +
-            9 * sin(3 * u) +
-            6 * sin(6 * u) +
-            3 * sin(11 * u) +
-            1.8 * sin(36 * u)
-          const x = side * (211 + layer * 124 + 51 * sin(u * 0.43))
-          verts.push(x, h, -s, x - side * (24 + 11 * sin(u * 5)), -5, -s)
-          edgeUV.push(s / 87, 0.04, s / 87, 1.12)
-          let k = i * 2
-          if (i < 40) faces.push(k, k + 1, k + 2, k + 1, k + 3, k + 2)
+    if (!city)
+      for (let side of [-1, 1])
+        for (let layer of [0, 1]) {
+          const verts = [],
+            edgeUV = [],
+            faces = []
+          for (let i = 0; i <= 40; i++) {
+            const s = start + i * 4,
+              u = s * 0.013 + side * 12 + layer * 45
+            const h =
+              (mountain ? 112 : woods ? 74 : 24) +
+              (mountain ? 52 * sin(u * 0.72) + 14 * sin(u * 3.9) : 0) +
+              layer * 31 +
+              14 * sin(u) +
+              9 * sin(3 * u) +
+              6 * sin(6 * u) +
+              3 * sin(11 * u) +
+              1.8 * sin(36 * u)
+            const x = side * (211 + layer * 124 + 51 * sin(u * 0.43))
+            verts.push(x, h, -s, x - side * (24 + 11 * sin(u * 5)), -5, -s)
+            edgeUV.push(s / 87, 0.04, s / 87, 1.12)
+            let k = i * 2
+            if (i < 40) faces.push(k, k + 1, k + 2, k + 1, k + 3, k + 2)
+          }
+          const cliff = new T.BufferGeometry()
+          cliff.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
+          cliff.setAttribute('uv', new T.Float32BufferAttribute(edgeUV, 2))
+          cliff.setIndex(faces)
+          cliff.computeVertexNormals()
+          group.add(
+            new T.Mesh(
+              cliff,
+              snowCover(
+                new T.MeshLambertMaterial({
+                  map: mountain ? granite : cliffDiffuse,
+                  color: snow
+                    ? 0xffffff
+                    : woods
+                      ? 0x8a9d84
+                      : desert
+                        ? 0xdc8468
+                        : layer
+                          ? 0xab7f93
+                          : 0x815781,
+                  side: T.DoubleSide,
+                  flatShading: true,
+                }),
+              ),
+            ),
+          )
         }
-        const cliff = new T.BufferGeometry()
-        cliff.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
-        cliff.setAttribute('uv', new T.Float32BufferAttribute(edgeUV, 2))
-        cliff.setIndex(faces)
-        cliff.computeVertexNormals()
-        group.add(
-          new T.Mesh(
-            cliff,
-            new T.MeshLambertMaterial({
-              map: cliffDiffuse,
-              color: snow
-                ? 0xffffff
-                : woods
-                  ? 0x8a9d84
-                  : desert
-                    ? 0xdc8468
-                    : layer
-                      ? 0xab7f93
-                      : 0x815781,
-              side: T.DoubleSide,
-              flatShading: true,
-            }),
-          ),
-        )
-      }
     for (let [mat, { geo, items }] of batches) {
       let m = new T.InstancedMesh(geo, mat, items.length)
       items.forEach(([matrix, color], i) => {
@@ -673,6 +893,12 @@ export function world(scene) {
       })
       group.add(m)
     }
+  }
+  for (const { group } of chunks) {
+    group.updateMatrixWorld(true)
+    group.traverse((node) => {
+      if (!rotors.includes(node)) node.matrixAutoUpdate = false
+    })
   }
   // Waterfront district across the starting bay
   const district = new T.InstancedMesh(cube, towers, 26)
@@ -709,6 +935,41 @@ export function world(scene) {
     pole.scale.set(0.42, 7, 0.48)
     pole.position.set(side * 10.6, 3.5, 0)
     end.add(pole)
+  }
+  const gates = []
+  for (let j = 1; j < 4; j++) {
+    const gate = new T.Group(),
+      s = (finish * j) / 4
+    gate.position.copy(trackPos(s))
+    gate.rotation.y = heading(s)
+    gates.push({ gate, s })
+    const panel = texture(1024, 96, (c, w, h) => {
+      c.fillStyle = '#101225'
+      c.fillRect(0, 0, w, h)
+      c.fillStyle = '#86faff'
+      c.fillRect(0, h - 6, w, 6)
+      c.font = 'italic 900 60px sans-serif'
+      c.textAlign = 'center'
+      c.fillText('GATE   0' + j + '     /     ' + j * 25 + '%', w / 2, 71)
+      for (let x of [40, 266, 760, 986]) {
+        c.fillStyle = '#d6ff37'
+        c.beginPath()
+        c.moveTo(x - 32, 26)
+        c.lineTo(x + 32, 26)
+        c.lineTo(x, 65)
+        c.fill()
+      }
+    })
+    const sign = plane(panel, 21.6, 1.91, gate, 0, 6.52, 0)
+    sign.material.transparent = false
+    sign.material.depthWrite = true
+    for (const side of [-1, 1]) {
+      const mast = new T.Mesh(cube, structure)
+      mast.position.set(side * 10.66, 3.2, 0)
+      mast.scale.set(0.36, 6.41, 0.47)
+      gate.add(mast)
+    }
+    scene.add(gate)
   }
   // Local weather volume travels with the race camera.
   let drops, initial
@@ -763,11 +1024,15 @@ export function world(scene) {
       }
       attr.needsUpdate = true
     }
+    for (const rotor of rotors)
+      if (rotor.parent.visible) rotor.rotation.z = time * 0.67
+    for (const g of gates) g.gate.visible = g.s > s - 15 && g.s < s + distance
+    end.visible = s > finish - distance
     sky.position.copy(cam.position)
     sea.position.z = -s
     uniforms.time.value = time
     for (let c of chunks)
-      c.group.visible = c.start > s - 420 && c.start < s + distance
+      c.group.visible = c.start > s - 250 && c.start < s + distance
   }
 }
 
@@ -778,7 +1043,7 @@ export function disposeTrack(group) {
     if (obj.geometry) resources.add(obj.geometry)
     if (obj.material) {
       resources.add(obj.material)
-      if (obj.material.map && obj.material.map !== cliffDiffuse)
+      if (obj.material.map && !staticMaps.has(obj.material.map))
         resources.add(obj.material.map)
       if (obj.material.uniforms?.grain)
         resources.add(obj.material.uniforms.grain.value)

@@ -89,7 +89,7 @@ def wheel(kind):
     turn([(.13,.002),(.147,.069),(.157,.071),(.165,.052),(.165,.001)],'black')
     turn([(.164,.028),(.168,.034),(.162,.038)],'alloy')
     box((.111,-.197,.01),(.041,.082,.21),'brake',.019)
-    n=[5,10,6,7][kind]
+    n=[5,10,6,7,9,5,12][kind]
     for i in range(n):
         a=i*2*pi/n
         for j in ([-1,1] if kind!=1 else [1]):
@@ -105,14 +105,14 @@ def wheel(kind):
 
 def make(kind,name):
     # Sport coupe, all-wheel drive sportback, mid-engine berlinetta, track estate
-    roof=[1.403,1.433,1.212,1.555][kind]
-    shoulder=[1.003,1.042,.888,1.09][kind]
-    base=[1.397,1.466,1.353,1.49][kind]
-    rear=[-1.48,-1.875,-1.85,-2.16][kind]
-    apex=[-.72,-.886,-.444,-1.665][kind]
-    front=[.96,1.21,1.43,1.25][kind]
-    end=[.2,.26,.36,.295][kind]
-    width=[.994,1.01,1.045,1.025][kind]
+    roof=[1.403,1.433,1.212,1.555,1.245,1.369,1.545][kind]
+    shoulder=[1.003,1.042,.888,1.09,.902,1.047,1.045][kind]
+    base=[1.397,1.466,1.353,1.49,1.372,1.462,1.355][kind]
+    rear=[-1.48,-1.875,-1.85,-2.16,.33,-1.866,-2.24][kind]
+    apex=[-.72,-.886,-.444,-1.665,.415,-.675,-1.672][kind]
+    front=[.96,1.21,1.43,1.25,1.17,.92,1.23][kind]
+    end=[.2,.26,.36,.295,.46,.063,.4][kind]
+    width=[.994,1.01,1.045,1.025,1.044,1.072,.983][kind]
     def w(y):
         return width-.044+.061*exp(-((abs(y)-base)/.55)**2)-.093*max(0,(abs(y)-1.98)/.34)**2
     def top(y):
@@ -152,11 +152,50 @@ def make(kind,name):
         h,x=canopy(y)
         side=[(.699,h-.04),(.688,h+.006),(.59,h+.019),(.32,h+.035)]
         rows.append([(u,y,v) for u,v in side]+[(-u,y,v) for u,v in reversed(side)])
-    loft(rows,'carbon' if kind in (0,2) else 'paint')
+    loft(rows,'carbon' if kind in (0,2,4) else 'paint')
+    # Cabin, bucket seats, steering column and dashboard. The helmet and wheel
+    # are articulated under the player chassis at runtime.
+    box((0,-.148,shoulder+.023),(1.552,1.347,.073),'black',.032)
+    box((0,.498,shoulder+.064),(1.505,.29,.096),'carbon',.031)
+    for side in [-1,1]:
+        box((side*.392,-.481,shoulder+.123),(.452,.189,.284),'carbon',.071,(-.2,0,0))
+        box((side*.392,-.522,shoulder+.245),(.263,.141,.192),'black',.061)
+        if kind==4:
+            strip([(side*(.415+.239*cos(i*pi/18)),-.66,.927+.393*sin(i*pi/18)) for i in range(19)],.035,'alloy',10)
+            loft([[(side*.408+dx,y,.909+dz*h) for dx,dz in [(-.26,0),(-.19,.145),(-.123,.208),(0,.234),(.123,.208),(.19,.145),(.26,0)]] for y,h in [(-1.94,.15),(-1.31,.58),(-.754,1)]],'paint')
+            box((side*.212,-1.915,1.012),(.269,.34,.03),'carbon',.01,(-.22,0,0))
+        elif kind==5:
+            for l,r in [(-2.23,-1.87),(.963,2.277)]:
+                strip([(side*.22,y,top(y)+.005) for y in ys if l<y<r],.011,'alloy')
+                rows=[]
+                for y in ys:
+                    if l<y<r:rows.append([(side*x,y,top(y)+z) for x,z in [(.042,.011),(.188,.011),(.188,.017),(.042,.017)]])
+                loft(rows,'black',False)
+            box((side*.119,-.31,roof+.057),(.159,.71,.018),'carbon')
+            box((side*.285,1.325,top(1.325)+.039),(.24,.478,.097),'black',.026,(-.082,0,0))
+        elif kind==6:
+            box((side*.686,-1.72,roof+.035),(.052,.3,.158),'black',.01)
+            box((side*.938,-.15,.359),(.071,1.6,.139),'white',.015,(-.165,0,0))
+            for j in range(3):
+                box((side*.954,-.402+j*.179,.445),(.073,.097,.275),'tint',.01,(.57,0,0))
+    if kind==6:
+        box((0,-1.794,roof+.115),(1.774,.32,.059),'paint',.018,(-.16,0,0))
+        box((0,-.19,roof+.091),(.491,.397,.097),'carbon',.039)
+        for i in range(4):
+            x=(i-1.5)*.251
+            for radius,m,d in [(.125,'black',2.39),(.092,'white',2.398)]:
+                loft([[(x+radius*cos(j*pi/12),y,.724+radius*sin(j*pi/12)) for j in range(24)] for y in [2.19,d]],m,False)
+    if kind==5:
+        box((0,-2.317,.826),(1.762,.059,.229),'black',.031)
+        box((0,-2.188,1.066),(1.871,.164,.095),'paint',.041,(-.22,0,0))
+    if kind==4:
+        strip([(x,-2.234+.113*x*x,.898+.098*x*x) for x in [-.966,-.84,-.6,0,.6,.84,.966]],.04,'paint')
+        box((0,-2.339,.735),(1.77,.034,.031),'led')
+
     for s in [-1,1]:
         strip([(s*canopy(y)[1],y,canopy(y)[0]-.018) for y in points],.033,'paint')
         strip([(s*.872,y,top(y)+.011) for y in points],.013,'alloy' if kind in (1,3) else 'black')
-        for y in ([-.27,apex] if kind in (1,3) else [-.55]):
+        for y in ([] if kind==4 else [-.27,apex] if kind in (1,3,6) else [-.55]):
             strip([(s*.861,y,top(y)),(s*.728,y-.12,canopy(y-.12)[0]-.046)],.043,'black')
         if kind==3:
             strip([(s*.57,-1.69,roof),(s*.57,-1.46,roof+.073),(s*.57,.1,roof+.078),(s*.57,.29,roof)],.019,'alloy')
@@ -185,7 +224,9 @@ def make(kind,name):
         h=shoulder-.2
         box((s*.654,-2.303,h),(.49,.064,.15),'black',.04)
         box((s*.654,-2.337,h),(.461,.019,.128),'tint',.029)
-        if kind==0:
+        if kind==5:
+            for j in range(3):box((s*(.504+j*.131),-2.365,h),(.09,.032,.145),'led',.017,(0,.15*s,0))
+        elif kind==0:
             strip([(s*.445,-2.354,h+.034),(s*.772,-2.354,h+.034),(s*.834,-2.354,h-.032),(s*.611,-2.354,h-.032)],.018,'led')
         elif kind==2:
             for j in range(2):
@@ -218,8 +259,13 @@ def make(kind,name):
         box((0,-2.08,1.136),(2.12,.284,.054),'carbon',.026,(-.11,0,0))
         for i in range(6):box((0,-1.73+.124*i,canopy(-1.73+.124*i)[0]+.045),(1.27,.05,.036),'black')
     elif kind==3: box((0,-1.769,roof+.024),(1.52,.25,.042),'black')
-    else: strip([(x,-2.226+.077*x*x,shoulder-.002+.023*x*x) for x in [-.885,-.77,0,.77,.885]],.031,'carbon')
-    join('body')
+    elif kind in (0,1): strip([(x,-2.226+.077*x*x,shoulder-.002+.023*x*x) for x in [-.885,-.77,0,.77,.885]],.031,'carbon')
+    body=join('body')
+    if kind==6:
+        # Short rear overhang for the compact hatch.
+        for v in body.data.vertices:
+            if v.co.y < -1.84: v.co.y=-1.84+(v.co.y+1.84)*.59
+
     tire=wheel(kind)
     for s in [-1,1]:
         for axle in [-1,1]:
@@ -233,4 +279,4 @@ def make(kind,name):
     b.ops.object.select_all(action='SELECT')
     b.ops.object.delete()
 
-for i,name in enumerate(['r6','s8','vela','avant']):make(i,name)
+for i,name in enumerate(['r6','s8','vela','avant','rossa','iron','nova']):make(i,name)

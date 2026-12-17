@@ -1,6 +1,10 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { gunzipSync } from 'fflate'
+import rossa from '../art/rossa.glb'
+import iron from '../art/iron.glb'
+import nova from '../art/nova.glb'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import vela from '../art/vela.glb'
 import r6 from '../art/r6.glb'
 import s8 from '../art/s8.glb'
@@ -58,189 +62,294 @@ const plate = texture(256, 72, (c) => {
   c.textAlign = 'center'
   c.fillText('DOSNAP', 128, 55)
 })
-const padMap = texture(256, 384, (c, w, h) => {
-  const g = c.createLinearGradient(0, 0, 0, h)
-  g.addColorStop(0, '#00ffff00')
-  g.addColorStop(0.45, '#05e9ffa6')
-  g.addColorStop(1, '#00ffff00')
-  c.fillStyle = g
-  c.fillRect(0, 0, w, h)
-  c.shadowBlur = 26
-  c.shadowColor = '#00ffff'
-  c.lineWidth = 19
-  c.strokeStyle = 'white'
-  for (let i = 0; i < 3; i++) {
-    c.beginPath()
-    c.moveTo(22, 130 + i * 94)
-    c.lineTo(128, 38 + i * 94)
-    c.lineTo(234, 130 + i * 94)
-    c.stroke()
-  }
-})
-export function initPads(scene, pads) {
-  const group = new T.Group()
-  scene.add(group)
-  for (const p of pads) {
-    let tile = plane(padMap, 4.5, 9, group, 0, 0, 0, true)
-    tile.position.copy(trackPos(p.s, p.x, 0.085))
-    tile.rotation.set(grade(p.s) - Math.PI / 2, heading(p.s), 0, 'YXZ')
-    tile.material.blending = T.AdditiveBlending
-  }
-  return group
-}
 export async function cars(scene) {
   const designs = await Promise.all(
-    [r6, s8, vela, avant].map((data) =>
+    [r6, s8, vela, avant, rossa, iron, nova].map((data) =>
       new GLTFLoader().parseAsync(gunzipSync(data).buffer, ''),
     ),
   )
-  return [...models, { ...models[0], color: 0x8f41ea }].map(
-    ({ color, tail }, id) => {
-      const design = designs[id % 4]
-      const car = design.scene.clone()
-      const wheels = [],
-        paints = []
+  return models.map(({ color, tail }, id) => {
+    const design = designs[id]
+    const car = new T.Group(),
+      frame = design.scene
+    car.add(frame)
+    const rear = id === 6 ? -0.222 : 0
+    const wheels = [],
+      paints = []
 
-      for (const obj of car.children)
-        if (obj.name.includes('wheel')) {
-          obj.rotation.set(0, 0, 0, 'YXZ')
-          wheels.push(obj)
-        }
-      car.traverse((o) => {
-        if (!o.isMesh) return
-        const name = o.material.name
-        const [base, shine, reflect] =
-          {
-            paint: [color, 82, 0.14],
-            tint: [0x560715, 115, 0.18],
-            brake: [0xff4111, 27, 0.04],
-            glass: [0x050620, 175, 0.24],
-            carbon: [0x141320, 72, 0.18],
-            black: [0x06060c, 35, 0.05],
-            rubber: [0x14121d, 11, 0.012],
-            alloy: [0x737380, 80, 0.55],
-          }[name] || []
-        o.material = base
-          ? new T.MeshPhongMaterial({
-              color: base,
-              shininess: shine,
-              specular: reflect > 0.2 ? 0xffe7dc : 0x171626,
-              envMap: reflections,
-              combine: T.MixOperation,
-              reflectivity: reflect,
-            })
-          : new T.MeshBasicMaterial({
-              color: name === 'white' ? 0xffffff : 0xff2841,
-            })
-        if (name === 'paint' || name === 'glass') {
-          if (name === 'paint') paints.push(o.material)
-          o.material.onBeforeCompile = (shader) => {
-            const reflection = T.ShaderChunk.envmap_fragment.replaceAll(
-              'specularStrength * reflectivity',
-              'specularStrength * (reflectivity + .55 * pow(1. - abs(dot(normal,normalize(vViewPosition))), 3.))',
-            )
-            shader.fragmentShader = shader.fragmentShader.replace(
-              '#include <envmap_fragment>',
-              reflection,
-            )
-          }
-        }
-      })
-      // Distant rivals share a small silhouette mesh instead of four detailed wheels.
-      const far = distantCar(color)
-      if (far) scene.add(far)
-      scene.add(car)
-      const ground = plane(shadow, 4.45, 7.85, car, 0, 0.059, 0, true)
-      ground.renderOrder = -2
-      const contact = plane(shadow, 3.65, 6.85, car, 0, 0.09, 0, true)
-      contact.renderOrder = -1
-      contact.material.polygonOffset = true
-      contact.material.polygonOffsetFactor = -1
-      plane(plate, 0.532, 0.15, car, 0, 0.54, 2.382)
-      const lights = [],
-        jets = []
-      for (const sign of [-1, 1]) {
-        let glow = plane(red, 1.45, 0.44, car, sign * 0.69, tail, 2.376)
-        glow.material.blending = T.AdditiveBlending
-        lights.push(glow)
-        const spill = plane(red, 0.89, 2.9, car, sign * 0.72, 0.072, 2.61, true)
-        spill.material.blending = T.AdditiveBlending
-        lights.push(spill)
-        for (const x of [0.615, 0.822]) {
-          const flame = plane(
-            blue,
-            0.37,
-            2.52,
-            car,
-            sign * x,
-            0.305,
-            2.75,
-            true,
+    for (const obj of frame.children)
+      if (obj.name.includes('wheel')) {
+        obj.rotation.set(0, 0, 0, 'YXZ')
+        wheels.push(obj)
+      }
+    car.traverse((o) => {
+      if (!o.isMesh) return
+      const name = o.material.name
+      const [base, shine, reflect] =
+        {
+          paint: [color, 82, 0.14],
+          tint: [0x560715, 115, 0.18],
+          brake: [0xff4111, 27, 0.04],
+          glass: [0x050620, 175, 0.24],
+          carbon: [0x141320, 72, 0.18],
+          black: [0x06060c, 35, 0.05],
+          rubber: [0x14121d, 11, 0.012],
+          alloy: [0x737380, 80, 0.55],
+        }[name] || []
+      o.material = base
+        ? new T.MeshPhongMaterial({
+            color: base,
+            shininess: shine,
+            specular: reflect > 0.2 ? 0xffe7dc : 0x171626,
+            envMap: reflections,
+            combine: T.MixOperation,
+            reflectivity: reflect,
+          })
+        : new T.MeshBasicMaterial({
+            color: name === 'white' ? 0xffffff : 0xff2841,
+          })
+      if (name === 'paint' || name === 'glass') {
+        if (name === 'glass')
+          Object.assign(o.material, {
+            transparent: true,
+            opacity: 0.53,
+            depthWrite: false,
+          })
+        if (name === 'paint') paints.push(o.material)
+        o.material.onBeforeCompile = (shader) => {
+          const reflection = T.ShaderChunk.envmap_fragment.replaceAll(
+            'specularStrength * reflectivity',
+            'specularStrength * (reflectivity + .55 * pow(1. - abs(dot(normal,normalize(vViewPosition))), 3.))',
           )
-          flame.material.blending = T.AdditiveBlending
-          const core = plane(blue, 0.37, 0.37, car, sign * x, 0.305, 2.42)
-          core.material.blending = T.AdditiveBlending
-          jets.push(flame, core)
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <envmap_fragment>',
+            reflection,
+          )
         }
       }
-      return (
-        state,
-        dt,
-        visible,
-        braking,
-        distance = 0,
-        paintColor = color,
-      ) => {
-        if (far) {
-          far.visible = visible && distance > 32
-          if (far.visible) {
-            far.position.copy(trackPos(state.s, state.x, 0.02))
-            far.rotation.set(grade(state.s), heading(state.s), 0, 'YXZ')
-            car.visible = false
-            return
-          }
-        }
-        car.visible = visible
-        if (!visible) return
-        const { s, x, v, vx = 0, drift, boost } = state
-        for (const paint of paints) paint.color.set(paintColor)
-        car.position.copy(trackPos(s, x, 0.019))
-        car.rotation.set(
-          grade(s) + (state.pitch || 0),
-          heading(s) - (state.yaw ?? vx * 0.007),
-          -(state.roll || 0),
-          'YXZ',
+    })
+    // Distant rivals share a small silhouette mesh instead of four detailed wheels.
+    const driver = cockpit(frame, tail + 0.2, id === 4)
+    const packed = batch(
+      wheels[0].children,
+      new T.MeshPhongMaterial({
+        vertexColors: true,
+        shininess: 48,
+        specular: 0x303039,
+      }),
+    )
+    for (const wheel of wheels) {
+      car.add(wheel)
+      wheel.clear()
+      wheel.add(packed.clone())
+    }
+    const far = distantCar(color, id, tail)
+    if (far) scene.add(far)
+    scene.add(car)
+    const ground = plane(shadow, 4.45, 7.85, car, 0, 0.059, 0, true)
+    ground.renderOrder = -2
+    const contact = plane(shadow, 3.65, 6.85, car, 0, 0.09, 0, true)
+    contact.renderOrder = -1
+    contact.material.polygonOffset = true
+    contact.material.polygonOffsetFactor = -1
+    plane(plate, 0.532, 0.15, frame, 0, 0.54, 2.382 + rear)
+    const lights = [],
+      jets = []
+    for (const sign of [-1, 1]) {
+      let glow = plane(red, 1.45, 0.44, frame, sign * 0.69, tail, 2.376 + rear)
+      glow.material.blending = T.AdditiveBlending
+      lights.push(glow)
+      const spill = plane(
+        red,
+        0.89,
+        2.9,
+        car,
+        sign * 0.72,
+        0.072,
+        2.61 + rear,
+        true,
+      )
+      spill.material.blending = T.AdditiveBlending
+      lights.push(spill)
+      for (const x of [0.615, 0.822]) {
+        const flame = plane(
+          blue,
+          0.37,
+          2.52,
+          car,
+          sign * x,
+          0.305,
+          2.75 + rear,
+          true,
         )
-        for (let wheel of wheels) {
-          wheel.rotation.order = 'YXZ'
-          wheel.rotation.x -= Math.sign(wheel.position.x) * (v * dt) / 0.392
-          wheel.rotation.y =
-            (wheel.position.x < 0 ? Math.PI : 0) -
-            (wheel.name.endsWith('front') ? (state.steer || 0) * 0.18 : 0)
-        }
-        for (let lamp of lights) lamp.material.opacity = braking ? 1 : 0.53
-        for (let jet of jets) {
-          jet.visible = !!boost
-          jet.scale.y = 0.87 + Math.random() * 0.53
+        flame.material.blending = T.AdditiveBlending
+        const core = plane(blue, 0.37, 0.37, car, sign * x, 0.305, 2.42 + rear)
+        core.material.blending = T.AdditiveBlending
+        jets.push(flame, core)
+      }
+    }
+    return (state, dt, visible, braking, distance = 0, paintColor = color) => {
+      if (far) {
+        far.visible = visible && distance > 26 && !state.stun
+        if (far.visible) {
+          far.position.copy(trackPos(state.s, state.x, 0.02))
+          far.rotation.set(
+            grade(state.s),
+            heading(state.s) - state.yaw,
+            0,
+            'YXZ',
+          )
+          car.visible = false
+          return
         }
       }
-    },
-  )
+      car.visible = visible
+      if (!visible) return
+      const { s, x, v, vx = 0, drift, boost } = state
+      for (const paint of paints) paint.color.set(paintColor)
+      car.position.copy(trackPos(s, x, 0.019))
+      const wreck = state.crash || state.stun || 0
+      const progress = wreck ? 1 - wreck / (state.crash ? 1.62 : 1.1) : 0
+      const jump = Math.sin(Math.PI * progress)
+      const turn = state.spin * progress * (2 - progress) * Math.PI * 2
+      car.rotation.set(grade(s), heading(s) - state.yaw + turn, 0, 'YXZ')
+      frame.rotation.set(
+        (state.pitch || 0) + 0.18 * jump,
+        0,
+        -(state.roll || 0) + jump * state.spin * 0.54,
+      )
+      const bounce = 0.013 * Math.sin(s * 1.76) * Math.min(1, v / 50)
+      frame.position.y = jump * 0.82 + bounce
+      const alpha = state.shield ? 0.37 + 0.28 * Math.sin(state.shield * 24) : 1
+      for (const paint of paints) {
+        if (paint.transparent !== !!state.shield) {
+          paint.transparent = !!state.shield
+          paint.needsUpdate = true
+        }
+        paint.opacity = alpha
+      }
+      driver(state, distance)
+      for (let wheel of wheels) {
+        wheel.position.y = 0.392 + jump * 0.82
+        wheel.rotation.order = 'YXZ'
+        wheel.rotation.x -= (Math.sign(wheel.position.x) * (v * dt)) / 0.392
+        wheel.rotation.y =
+          (wheel.position.x < 0 ? Math.PI : 0) -
+          (wheel.name.endsWith('front') ? (state.steer || 0) * 0.18 : 0)
+      }
+      for (let lamp of lights) lamp.material.opacity = braking ? 1 : 0.53
+      for (let jet of jets) {
+        jet.visible = !!boost
+        jet.scale.y =
+          1.03 +
+          Math.sin(state.time * 67) * 0.18 +
+          Math.min(state.boostTime, 1) * 0.64
+      }
+    }
+  })
 }
 
-function distantCar(color) {
-  const group = new T.Group()
-  const box = new T.BoxGeometry()
-  function part(w, h, d, y, z, c) {
-    const mesh = new T.Mesh(box, new T.MeshBasicMaterial({ color: c }))
-    mesh.scale.set(w, h, d)
-    mesh.position.set(0, y, z)
-    group.add(mesh)
+// Driver, face shield, steering wheel and gloved hands sit inside the glass.
+function cockpit(parent, shoulder, open) {
+  const cabin = new T.Group()
+  parent.add(cabin)
+  cabin.position.set(-0.392, shoulder, 0.21)
+  const helmet = new T.Group(),
+    wheel = new T.Group()
+  cabin.add(helmet, wheel)
+  helmet.position.set(0, open ? 0.277 : 0.19, 0.044)
+  wheel.position.set(0, 0.12, -0.394)
+  wheel.rotation.x = -0.36
+  const ball = new T.SphereGeometry(1, 16, 10)
+  function part(root, color, x, y, z, w, h, d, geo = ball) {
+    const m = new T.Mesh(geo, new T.MeshPhongMaterial({ color, shininess: 64 }))
+    m.position.set(x, y, z)
+    m.scale.set(w, h, d)
+    root.add(m)
+    return m
   }
-  part(2.09, 0.67, 4.38, 0.61, 0, color)
-  part(1.52, 0.41, 2.15, 1.12, 0.25, 0x231f35)
-  part(2.13, 0.42, 4.49, 0.26, 0, 0x11101d)
-  part(1.9, 0.09, 0.1, 0.75, 2.19, 0xff2746)
-  part(2.16, 0.07, 0.22, 1.08, 2, 0x232237)
-  return group
+  part(cabin, 0x28273d, 0, 0.071, 0.02, 0.224, 0.113, 0.12)
+  part(helmet, 0xf7eed6, 0, 0, 0, 0.153, 0.157, 0.163)
+  part(helmet, 0x0d2446, 0, 0.01, -0.049, 0.158, 0.084, 0.144)
+  part(helmet, 0xff4307, 0, 0, 0, 0.039, 0.16, 0.166)
+  part(
+    wheel,
+    0x121422,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    new T.TorusGeometry(0.151, 0.018, 6, 18),
+  )
+  for (const sign of [-1, 1]) {
+    part(wheel, 0xcbe131, sign * 0.15, 0.012, 0, 0.044, 0.056, 0.047)
+    part(cabin, 0x28273d, sign * 0.171, 0.081, -0.177, 0.055, 0.055, 0.191)
+  }
+  return (state, distance) => {
+    cabin.visible = distance < 10 || open
+    wheel.rotation.z = -(state.steer || 0) * 0.96
+    helmet.rotation.set(
+      (state.pitch || 0) * -2,
+      -(state.steer || 0) * 0.31,
+      (state.roll || 0) * 1.65,
+    )
+  }
+}
+// Merge parts which can share one vertex-coloured draw call.
+function batch(parts, mat) {
+  const arrays = parts.map((o) => {
+    o.updateMatrix()
+    const g = (
+      o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()
+    ).applyMatrix4(o.matrix)
+    const n = g.attributes.position.count
+    const colors = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) o.material.color.toArray(colors, 3 * i)
+    for (const k of Object.keys(g.attributes))
+      if (k !== 'position' && k !== 'normal') g.deleteAttribute(k)
+    g.setAttribute('color', new T.BufferAttribute(colors, 3))
+    return g
+  })
+  return new T.Mesh(mergeGeometries(arrays), mat)
+}
+function distantCar(color, id, tail) {
+  const parts = []
+  function part(w, h, d, y, z, c, taper = 1) {
+    const g = new T.BoxGeometry(w, h, d)
+    const p = g.attributes.position
+    for (let i = 0; i < p.count; i++)
+      if (p.getY(i) > 0) {
+        p.setX(i, p.getX(i) * taper)
+        p.setZ(i, p.getZ(i) * taper)
+      }
+    g.computeVertexNormals()
+    const mesh = new T.Mesh(g, new T.MeshBasicMaterial({ color: c }))
+    mesh.position.set(0, y, z)
+    parts.push(mesh)
+  }
+  const end = id === 6 ? 2.1 : 2.34
+  part(
+    2.09,
+    tail - 0.03,
+    end + 2.3,
+    tail * 0.5 + 0.15,
+    (end - 2.3) * 0.5,
+    color,
+    0.976,
+  )
+  part(
+    1.77,
+    id === 4 ? 0.19 : 0.44,
+    id === 3 || id === 6 ? 3.05 : 2.55,
+    tail + 0.34,
+    0.27,
+    0x231f35,
+    0.64,
+  )
+  part(2.1, 0.35, end + 2.28, 0.208, (end - 2.3) * 0.5, 0x11101d)
+  part(1.91, 0.085, 0.12, tail, end, 0xff1742)
+  part(2, 0.07, 0.28, tail + 0.23, end - 0.11, 0x232237)
+  return batch(parts, new T.MeshBasicMaterial({ vertexColors: true }))
 }

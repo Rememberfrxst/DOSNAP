@@ -1,8 +1,10 @@
 import * as T from 'three'
 import { texture, trackPos } from './world.js'
+import { tones } from './bottles.js'
 import { heading } from './race.js'
 
 export function effects(scene, camera) {
+  const particles = spray(scene)
   // Perspective streaks only in peripheral vision during boost.
   const vert = [],
     colors = []
@@ -53,6 +55,7 @@ export function effects(scene, camera) {
   let cursor = 0,
     lastS = -1
   return (race, dt, active) => {
+    particles(race, dt, active)
     streaks.visible = active && race.boost
     streaks.position.z = -2.2 + Math.random() * 1.7
     streaks.rotation.z = race.time * 0.47
@@ -64,7 +67,18 @@ export function effects(scene, camera) {
         p.position.y += dt * 1.45
         if (!active || p.material.opacity < 0) p.visible = false
       }
-    if (!active || !race.drift || Math.abs(lastS - race.s) < 0.48) return
+    if (
+      !active ||
+      !(
+        race.wall ||
+        race.drift ||
+        race.crash ||
+        (race.braking && race.v > 28) ||
+        (race.integrity < 27 && race.v > 5)
+      ) ||
+      (!race.crash && Math.abs(lastS - race.s) < 1.06)
+    )
+      return
     lastS = race.s
     for (const side of [-1, 1]) {
       const p = puffs[cursor++ % puffs.length]
@@ -73,7 +87,10 @@ export function effects(scene, camera) {
       p.position.copy(trackPos(race.s, race.x)).add(offset)
       p.visible = true
       p.scale.setScalar(0.72 + Math.random() * 0.55)
-      p.material.opacity = 0.65
+      p.material.color.set(
+        race.crash || race.integrity < 27 ? 0x504552 : 0xffffff,
+      )
+      p.material.opacity = race.crash ? 0.92 : 0.56
     }
   }
 }
@@ -108,7 +125,7 @@ export function trails(scene) {
     }
     if (!cursor) geometry.setDrawRange(0, 0)
     marks.visible = true
-    if (!r.drift || r.hit) {
+    if (!(r.drift || r.crash || (r.braking && r.v > 28))) {
       prev = null
       return
     }
@@ -136,5 +153,126 @@ export function trails(scene) {
       geometry.setDrawRange(0, Math.min(length, cursor) * 6)
     }
     prev = sample
+  }
+}
+// All shards, sparks, exhaust and pickup particles share a single draw call.
+function spray(scene) {
+  const count = 136,
+    mesh = new T.InstancedMesh(
+      new T.BoxGeometry(),
+      new T.MeshBasicMaterial({ vertexColors: false }),
+      count,
+    )
+  mesh.frustumCulled = false
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.count = 0
+  mesh.visible = false
+  scene.add(mesh)
+  const temp = new T.Object3D(),
+    tint = new T.Color()
+  const particles = Array.from({ length: count }, () => ({
+    age: 0,
+    life: 0,
+    p: new T.Vector3(),
+    v: new T.Vector3(),
+    color: new T.Color(),
+  }))
+  let cursor = 0,
+    current,
+    impacts,
+    picked
+  function emit(origin, number, colors, jet = false) {
+    for (let i = 0; i < number; i++) {
+      const p = particles[cursor++ % count],
+        a = Math.random() * 2 * Math.PI,
+        speed = 2 + Math.random() * 9
+      p.p.copy(origin)
+      p.v.set(Math.sin(a) * speed, Math.random() * 9, Math.cos(a) * speed + 2)
+      if (jet) p.v.multiplyScalar(0.15)
+      p.color.set(colors[i % colors.length])
+      p.age = 0
+      p.life = jet ? 0.17 + 0.08 * Math.random() : 0.35 + 0.7 * Math.random()
+      p.size = jet ? 0.067 : i % 4 === 0 ? 0.107 : 0.036
+      p.jet = jet
+    }
+  }
+  return (r, dt, active) => {
+    if (current !== r || !active) {
+      current = r
+      impacts = 0
+      picked = 0
+      mesh.visible = false
+      if (mesh.count) {
+        mesh.count = 0
+        for (const p of particles) p.life = 0
+      }
+      if (!active) return
+    }
+    if (r.impacts !== impacts) {
+      impacts = r.impacts
+      const origin = trackPos(
+        r.s + r.impactFront * 1.7,
+        r.x + r.impactSide * 0.89,
+        0.65,
+      )
+      emit(
+        origin,
+        r.crash ? 104 : 38,
+        [0x222432, 0xff8237, 0xfffbb2, 0xffb40c, 0x898994],
+      )
+    }
+    if (r.picked !== picked) {
+      picked = r.picked
+      emit(trackPos(r.s, r.x, 1.46), 48, [
+        tones[r.lastKind],
+        0xffffff,
+        tones[r.lastKind],
+      ])
+    }
+    if (r.wall) {
+      emit(trackPos(r.s, r.x + r.wall, 0.46), 2, [0xff7d1e, 0xffde6c])
+    }
+    if (r.boost) {
+      for (const side of [-1, 1])
+        emit(
+          trackPos(
+            r.s - 2.42,
+            r.x + side * 0.69 - 2.42 * Math.sin(r.yaw),
+            0.32,
+          ),
+          3,
+          [0x22d5ff, 0x83fbff, 0xffffff],
+          true,
+        )
+    }
+    let index = 0
+    for (const p of particles) {
+      if (p.age >= p.life) continue
+      p.age += dt
+      p.v.y -= dt * (p.jet ? 1.9 : 21)
+      p.p.addScaledVector(p.v, dt)
+      temp.position.copy(p.p)
+      const life = Math.max(0, 1 - p.age / p.life)
+      const size = p.size * Math.sqrt(life)
+      temp.scale.set(
+        size,
+        size * (p.jet ? 1.2 : 2),
+        p.jet ? size * 16 : size * 3.7,
+      )
+      temp.rotation.set(
+        p.jet ? 0 : p.age * 12,
+        p.jet ? heading(r.s) : index + p.age * 17,
+        p.jet ? 0 : p.age * 4,
+      )
+      temp.updateMatrix()
+      mesh.setMatrixAt(index, temp.matrix)
+      mesh.setColorAt(index++, tint.copy(p.color).multiplyScalar(life + 0.35))
+    }
+    mesh.count = index
+    mesh.visible = !!index
+    if (index) {
+      mesh.instanceMatrix.needsUpdate = true
+      mesh.instanceColor.needsUpdate = true
+    }
   }
 }

@@ -35,7 +35,7 @@ const assert = require('node:assert/strict')
       console.log(name)
     }
     await page.tap('#garage')
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 7; i++) {
       if (i) await page.tap('#nextCar')
       await snap('garage' + i)
     }
@@ -56,12 +56,12 @@ const assert = require('node:assert/strict')
     await page.tap('[data-bind=left]')
     await page.keyboard.press('j')
     await page.tap('#closePanel')
-    const saved = await page.evaluate(() => JSON.parse(localStorage.redline2))
+    const saved = await page.evaluate(() => JSON.parse(localStorage.redline3))
     assert.equal(saved.keys.left, 'KeyJ')
-    assert.equal(saved.car, 3)
+    assert.equal(saved.car, 6)
     assert.equal(saved.auto, false)
     assert.ok(saved.layout.wide.gas)
-    for (const z of [2, 6, 3, 4]) {
+    for (const z of [6, 9, 5, 8, 2, 3, 4]) {
       await page.tap('#levels')
       await page.selectOption('#region', String(z))
       if (z === 2) await snap('levels')
@@ -72,7 +72,7 @@ const assert = require('node:assert/strict')
     await page.reload()
     await page.waitForSelector('#start')
     assert.match(await page.innerText('#location'), /CEDAR/)
-    assert.match(await page.innerText('#currentCar'), /VOSS/)
+    assert.match(await page.innerText('#currentCar'), /NOVA/)
     assert.deepEqual(errors, [])
   } finally {
     server.close()

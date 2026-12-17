@@ -51,6 +51,8 @@ const assert = require('node:assert/strict')
     assert.equal(await page.getAttribute('body', 'data-mode'), 'pause')
     await page.setViewportSize({ width: 750, height: 375 })
     await page.click('#restart')
+    await page.keyboard.up('w')
+    await page.keyboard.down('w')
     await page.waitForSelector('body[data-mode="count"]')
     await page.waitForSelector('body[data-mode="run"]', { timeout: 65000 })
     await page.waitForFunction(
