@@ -18,6 +18,7 @@ const defaults = {
   effects: 83,
   mute: false,
   camera: 'Chase',
+  map: 'Left',
   layout: {},
   records: {},
   keys: {
@@ -124,6 +125,7 @@ export function menu(actions) {
       ' ›'
     $('sound').classList.toggle('muted', prefs.mute)
     layout()
+    body.dataset.map = prefs.map
     body.classList.toggle('tiltMode', prefs.steering === 'Tilt')
     actions.tilt.sync()
   }
@@ -267,6 +269,11 @@ export function menu(actions) {
           : '') +
         slider('sensitivity', 'Steering sensitivity', 50, 150) +
         slider('assist', 'Steering damping', 0, 100) +
+        choice('map', 'Route map', [
+          ['Left', 'Left'],
+          ['Right', 'Right'],
+          ['Off', 'Off'],
+        ]) +
         choice('camera', 'Camera', [
           ['Chase', 'Chase'],
           ['Far', 'Wide'],

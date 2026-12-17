@@ -137,7 +137,7 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() {
         game.evaluateJavascript(
             "(function(){if(document.body.dataset.panel){document.getElementById('closePanel').click();return true;}var m=document.body.dataset.mode;" +
-            "if(m==='run')document.getElementById('pause').click();" +
+            "if(m==='celebrate')document.getElementById('skip').click();else if(m==='run')document.getElementById('pause').click();" +
             "else if(m==='pause'||m==='finish'||m==='count')document.getElementById('home').click();" +
             "else return false;return true})()", new android.webkit.ValueCallback<String>() {
                 @Override public void onReceiveValue(String value) {

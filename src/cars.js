@@ -184,14 +184,14 @@ export async function cars(scene) {
           blue,
           0.37,
           2.52,
-          car,
+          hull,
           sign * x,
           0.305,
           2.75 + rear,
           true,
         )
         flame.material.blending = T.AdditiveBlending
-        const core = plane(blue, 0.37, 0.37, car, sign * x, 0.305, 2.42 + rear)
+        const core = plane(blue, 0.37, 0.37, hull, sign * x, 0.305, 2.42 + rear)
         core.material.blending = T.AdditiveBlending
         jets.push(flame, core)
       }
@@ -201,9 +201,9 @@ export async function cars(scene) {
       if (far) {
         far.visible = visible && distance > 26 && !state.stun
         if (far.visible) {
-          far.position.copy(trackPos(state.s, state.x, 0.02))
+          far.position.copy(trackPos(state.s, state.x, 0.02 + state.lift))
           far.rotation.set(
-            grade(state.s),
+            grade(state.s) + state.incline,
             heading(state.s) - state.yaw,
             0,
             'YXZ',
@@ -220,6 +220,16 @@ export async function cars(scene) {
         appliedColor = paintColor
       }
       car.position.copy(trackPos(s, x, 0.019))
+      const altitude = state.lift || 0
+      ground.material.opacity = 1 / (1 + 0.48 * altitude)
+      ground.scale.set(1 + altitude * 0.09, 1 + altitude * 0.05, 1)
+      contact.visible = altitude < 0.22
+      const compression =
+        state.landing > 0
+          ? Math.sin((0.74 - state.landing) * 32) *
+            Math.exp(-(0.74 - state.landing) * 10) *
+            0.11
+          : 0
       const since = state.stun ? 2.1 - state.stun : 0
       const flight = Math.min(1, since / 0.81)
       const arc = 4 * flight * (1 - flight)
@@ -228,9 +238,16 @@ export async function cars(scene) {
         : Math.sin(Math.PI * flight) * 0.56
       rig.position.y =
         0.61 +
+        altitude -
+        compression +
         arc * (state.tumble ? 1.72 : 0.7) +
         Math.abs(Math.sin(since * 18)) * Math.max(0, 1 - since) * 0.12
-      rig.rotation.set(arc * 0.3, 0, -state.spin * roll, 'YXZ')
+      rig.rotation.set(
+        (state.incline || 0) + arc * 0.3,
+        0,
+        (state.corkscrew || 0) - state.spin * roll,
+        'YXZ',
+      )
       const wreck = state.crash || 0
       const progress = wreck ? 1 - wreck / 1.62 : Math.min(1, since / 1.07)
       const jump = wreck ? Math.sin(Math.PI * progress) : 0
@@ -261,7 +278,14 @@ export async function cars(scene) {
           (wheel.name.endsWith('front') ? (state.steer || 0) * 0.18 : 0)
       }
       for (let lamp of lights)
-        lamp.material.opacity = state.stun ? 0.2 : braking ? 1 : 0.53
+        lamp.material.opacity =
+          lamp.parent === car && altitude > 0.24
+            ? 0
+            : state.stun
+              ? 0.2
+              : braking
+                ? 1
+                : 0.53
       for (let jet of jets) {
         jet.visible = !!boost
         if (!boost) continue

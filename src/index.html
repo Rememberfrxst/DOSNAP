@@ -35,6 +35,11 @@
 <div class="progress"><div id="bar"></div></div>
 <div id="objective"></div><div class="speed"><div id="gear"></div><div><strong id="speed">000</strong> KM/H</div><div class="tank"><div id="nitro"></div></div><small>NITRO</small></div>
 <div id="condition"><div id="items"></div><div class="bodybar"><div id="health"></div></div><div id="status"></div></div>
+<button id="routeMap" aria-label="Toggle live and full route map" aria-pressed="false">
+<div class="opponents"><span><b id="ahead">4</b> AHEAD</span><span><b id="behind">0</b> BACK</span></div>
+<canvas width="280" height="292"></canvas>
+<div class="mapLabel"><span id="mapMode">LIVE</span><span id="mapPct">0%</span></div>
+</button>
 <div id="direction"></div><div id="notice"></div>
 <button id="recenter" aria-label="Center tilt steering"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="M3 14q13-5 26 0M4 17q10 0 10 12M28 17q-10 0-10 12"/><circle cx="16" cy="16" r="2"/></svg><span>CENTER</span></button>
 <div id="touch">
@@ -49,6 +54,8 @@
 </div></div>
 </section>
 <div id="count"></div>
+<div id="showtime"><div class="flagLine"></div><strong>FINISH</strong><span id="crossing"></span>
+<button id="skip">SKIP <svg viewBox="0 0 24 24"><path d="M5 4l11 8-11 8ZM19 4v16"/></svg></button></div>
 <div id="overlay"><div><div class="tag">REDLINE COAST</div><h2 id="title"></h2><p id="summary"></p>
 <button class="primary" id="resume">RESUME</button><button id="restart">RESTART</button><button id="tune">SETTINGS</button><button id="home">MAIN MENU</button></div></div>
 

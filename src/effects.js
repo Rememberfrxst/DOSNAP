@@ -56,7 +56,7 @@ export function effects(scene, camera) {
     lastS = -1
   return (race, dt, active) => {
     particles(race, dt, active)
-    streaks.visible = active && race.boost
+    streaks.visible = active && (race.boost || race.flying)
     streaks.position.z = -2.2 + Math.random() * 1.7
     streaks.rotation.z = race.time * 0.47
     streaks.material.opacity = 0.22 + 0.09 * Math.sin(race.time * 61)
@@ -80,6 +80,7 @@ export function effects(scene, camera) {
     if (
       !active ||
       !(
+        race.landing > 0.53 ||
         race.wall ||
         race.drift ||
         race.crash ||
@@ -135,7 +136,7 @@ export function trails(scene) {
     }
     if (!cursor) geometry.setDrawRange(0, 0)
     marks.visible = true
-    if (!(r.drift || r.crash || (r.braking && r.v > 28))) {
+    if (r.lift > 0.05 || !(r.drift || r.crash || (r.braking && r.v > 28))) {
       prev = null
       return
     }
@@ -220,6 +221,8 @@ function spray(scene) {
       }
       if (!active) return
     }
+    if (r.landing > 0.62 && r.landing <= 0.62 + dt)
+      emit(trackPos(r.s, r.x, 0.23), 28, [0xffbe76, 0xfed78a, 0xff8b40])
     if (r.takedowns !== takedowns) {
       takedowns = r.takedowns
       const b = r.bots[r.victim]

@@ -1,3 +1,4 @@
+import { jumpDecks } from './decks.js'
 import { districts } from './districts.js'
 import winterRoad from '../art/asphalt_snow.webp'
 import weatheredRoad from '../art/road_damaged_clean.webp'
@@ -203,13 +204,19 @@ void main(){
   float grid=max(step(box,1.46)*step(along,.18),step(abs(box-1.41),.06)*step(along,2.2));
   c=mix(c,vec3(1.,.968,.865),grid*(.46+grit*.43));
  }
+ // Approach chevrons and staggered finish-line stripes.
+ float toFinish=routeLength-s;
+ if(toFinish>4. && toFinish<82. && x>7.55 && x<9.3){
+    float dash=mod(toFinish-(x-7.55)*1.35,6.);
+    c=mix(c,vec3(1.,.72,.19),.88*step(dash,1.65));
+ }
  if(abs(s-routeLength)<1.4){
   c=mix(c,vec3(mod(floor(uv.x/.7)+floor((s-routeLength)/.7),2.)),.79);
  }
  float gate=abs(mod(s+routeLength*.125,routeLength*.25)-routeLength*.125);
  if(s>60.&&s<routeLength-50.&&gate<4.)c+=vec3(.03,.92,1.)*(1.-smoothstep(.05,.22,gate)+.15*exp(-gate))*wet;
  float section=mod(s-tubeOffset,1280.);
- float roof=smoothstep(5.,19.,section)*(1.-smoothstep(141.,155.,section));
+ float roof=step(s-section,routeLength-175.)*smoothstep(5.,19.,section)*(1.-smoothstep(141.,155.,section));
  c*=1.-.56*roof;
  c+=roof*vec3(.082,.43,.62)*(.2+.8*pow(.5+.5*cos(section*.3927),3.))*wet;
  c+=roof*beam*(1.-smoothstep(6.,37.,ahead))*smoothstep(1.8,4.,ahead)*.34;
@@ -459,6 +466,7 @@ export function world(scene) {
     bricks,
     rand,
   })
+  const decks = jumpDecks(scene, stage, trackPos, texture)
   const rotors = new Set()
   const flagTex = texture(128, 512, (c, w, h) => {
     c.fillStyle = '#121225'
@@ -622,7 +630,7 @@ export function world(scene) {
     geo.setIndex(index)
     group.add(new T.Mesh(geo, roadMat))
     // Open-sided galleries with repeating trusses and illuminated ribs.
-    if (start % 1280 === uniforms.tubeOffset.value) {
+    if (start < finish - 175 && start % 1280 === uniforms.tubeOffset.value) {
       for (let j = 8; j <= 152; j += 8) {
         const s = start + j
         add(
@@ -1112,6 +1120,7 @@ export function world(scene) {
     }
     district.visible = s < 240
     stream(s, distance)
+    decks(s)
     for (const rotor of rotors)
       if (rotor.parent.visible) rotor.rotation.z = time * 0.67
     for (const g of gates) g.gate.visible = g.s > s - 15 && g.s < s + distance

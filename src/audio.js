@@ -178,7 +178,7 @@ export class Sound {
   play(r, mode, controls = {}) {
     if (!this.ctx) return
     const t = this.ctx.currentTime
-    const run = mode === 'run',
+    const run = mode === 'run' || mode === 'celebrate',
       count = mode === 'count'
     if (!run && !count) {
       this.set(this.engine.gain, 0)
@@ -213,7 +213,14 @@ export class Sound {
     this.set(this.whine.osc.frequency, 490 + rpm * 0.2)
     this.set(this.whine.amp.gain, r.boost ? 0.1 : 0.016 * speed)
     this.set(this.road.filter.frequency, 240 + speed * 460)
-    this.set(this.road.amp.gain, 0.44 * speed)
+    this.set(this.road.amp.gain, r.flying ? 0.02 : 0.44 * speed)
+    if (r.flying && !this.flying) this.burst(350, 0.23, 0.54, false, 1450)
+    if (r.jumps > (this.jumps || 0)) {
+      this.burst(132, 0.65, 0.32, false, 39)
+      this.burst(1300, 0.27, 0.18, true)
+    }
+    this.flying = r.flying
+    this.jumps = r.jumps
     this.set(this.rain.amp.gain, r.stage.sky === 'rain' ? 0.057 : 0)
     this.set(
       this.skid.amp.gain,
@@ -231,7 +238,10 @@ export class Sound {
       this.skid.filter.frequency,
       1110 + 130 * Math.sin(t * 23) + 270 * Math.abs(r.slip),
     )
-    this.set(this.rush.amp.gain, r.boost ? 0.38 : speed * speed * 0.09)
+    this.set(
+      this.rush.amp.gain,
+      r.flying ? 0.5 : r.boost ? 0.38 : speed * speed * 0.09,
+    )
     let closest = Infinity,
       other = 0
     for (const b of r.bots)

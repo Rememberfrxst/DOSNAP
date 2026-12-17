@@ -23,17 +23,25 @@ struct Driver {
       slip, force, integrity, crash, crashes, shield, spin, impactSide,
       impactFront, impacts, started, angle, rate, travel, coins, chain,
       lastKind, lastPickup, nearMiss, boostTime, braking, sector, cleanDistance,
-      bestClean, wall, takedowns, koTimer, victim, nextItem;
+      bestClean, wall, takedowns, koTimer, victim, nextItem, nextRamp, lift,
+      vertical, flying, incline, jumps, landing, airTime;
 };
 struct Opponent {
   double s, x, v, base, top, contact, offset, avoid, vx, yaw, spin, stun,
-      passed, mass, tumble, recovery;
+      passed, mass, tumble, recovery, nextRamp, lift, vertical, flying, incline;
 };
 struct Item {
   double s, x, kind, used;
 };
+struct Ramp {
+  double s, x, width, run, rise, launch;
+};
+constexpr int maxRamps = 32;
+static Ramp decks[maxRamps];
+API(ramps) Ramp *ramps() { return decks; }
+API(rampCapacity) int rampCapacity() { return maxRamps; }
 struct Spec {
-  double mass, top, drive, grip, brakes, rpm, finish, surface, level;
+  double mass, top, drive, grip, brakes, rpm, finish, surface, level, rampCount;
 };
 struct Sample {
   double heading, invArc, gradient;
@@ -59,6 +67,59 @@ static Sample at(double s) {
   return {a.heading + (b.heading - a.heading) * f,
           a.invArc + (b.invArc - a.invArc) * f,
           a.gradient + (b.gradient - a.gradient) * f};
+}
+// Per-vehicle vertical dynamics. Ground height is measured relative to the
+// graded road. Integrate the launch at the crossing, even between render
+// frames.
+template <typename Vehicle>
+static bool jump(Vehicle &car, double dt, double prev) {
+  if (car.flying) {
+    constexpr double gravity = 17.5;
+    car.lift += car.vertical * dt - .5 * gravity * dt * dt;
+    car.vertical -= gravity * dt;
+    car.incline =
+        approach(car.incline, clamp(car.vertical * .019, -.16, .21), 9, dt);
+    if (car.lift > 0)
+      return false;
+    car.flying = car.vertical = car.lift = car.incline = 0;
+    return true;
+  }
+  const double previousLift = car.lift;
+  car.lift = car.incline = 0;
+  while (car.nextRamp < spec.rampCount) {
+    const auto &deck = decks[int(car.nextRamp)];
+    const double start = deck.s - deck.run;
+    if (car.s < start)
+      break;
+    const bool aligned = absval(car.x - deck.x) <= deck.width * .5;
+    // Falling off an edge must not snap the car to ground level or
+    // award a second launch when it steers back over the same deck.
+    if (previousLift > 0 && !aligned && prev < deck.s) {
+      car.nextRamp++;
+      car.lift = previousLift;
+      car.vertical = 0;
+      car.flying = 1;
+      break;
+    }
+    if (car.s >= deck.s) {
+      car.nextRamp++;
+      if (prev < deck.s && previousLift > 0 && aligned) {
+        car.lift = deck.rise;
+        car.vertical = clamp(car.v * .15, 0, deck.launch);
+        car.incline = deck.rise * 1.6 / deck.run;
+        car.flying = 1;
+        break;
+      }
+      continue;
+    }
+    if (aligned) {
+      const double t = (car.s - start) / deck.run;
+      car.lift = deck.rise * t * (.4 + .6 * t);
+      car.incline = deck.rise * (.4 + 1.2 * t) / deck.run;
+    }
+    break;
+  }
+  return false;
 }
 static void impact(double force, double side, double front) {
   auto &d = driver;
@@ -90,6 +151,7 @@ static void impact(double force, double side, double front) {
 }
 static void recover() {
   auto &d = driver;
+  d.lift = d.vertical = d.flying = d.incline = d.airTime = d.landing = 0;
   d.v = d.vx = d.angle = d.steer = d.rate = d.yaw = d.spin = d.pitch = d.roll =
       d.slip = 0;
   d.gear = 1;
@@ -111,7 +173,10 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
     d.v = decay(d.v, 26 * dt);
     d.vx = approach(d.vx, 0, 6, dt);
     d.x = clamp(d.x + d.vx * dt, -8.4, 8.4);
+    const double prev = d.s;
     d.s = clamp(d.s + d.v * start.invArc * dt, 0, spec.finish - .1);
+    if (d.lift > 0)
+      jump(d, dt, prev);
     d.rpm = approach(d.rpm, 940, 4, dt);
     if (!d.crash)
       recover();
@@ -130,7 +195,7 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
   d.steer = tilt ? steer
                  : approach(d.steer, steer,
                             (steer == 0 ? 18 : 11) * 1500 / spec.mass, dt);
-  d.drift = hand && speed > 15 && !brake &&
+  d.drift = !d.flying && hand && speed > 15 && !brake &&
             (absval(d.steer) > .06 || absval(d.slip) > .05);
   if (d.charge >= 8)
     d.boostLocked = 0;
@@ -163,7 +228,9 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
   double resist = (spec.drive * .59 - .26) * fraction * fraction + .26 +
                   9.81 * start.gradient;
   resist += brake ? spec.brakes * grip : gas || d.boost ? 0 : 4.2;
-  d.accel = traction + (d.boost ? 23 : 0) - resist - (d.drift ? 4.6 : 0);
+  d.accel = d.flying
+                ? (d.boost ? 10 : -1.5)
+                : traction + (d.boost ? 23 : 0) - resist - (d.drift ? 4.6 : 0);
   d.v = clamp(speed + d.accel * dt, 0, spec.top + 28);
   d.charge = clamp(d.charge + dt * (d.boost   ? -26
                                     : d.drift ? 17
@@ -175,8 +242,8 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
   // Steering only comes from input. Stability alters yaw damping, not road
   // following.
   const double maxRate = clamp(d.v * .104, 0, 1.26) / (1 + .011 * d.v);
-  const double target = d.steer * sensitivity * maxRate * grip *
-                        (d.drift ? 1.46 : 1) * (brake ? .79 : 1);
+  const double target = (d.flying ? .74 : 1) * d.steer * sensitivity * maxRate *
+                        grip * (d.drift ? 1.46 : 1) * (brake ? .79 : 1);
   const double response = tilt ? (d.drift ? 23 : 42 + 36 * stability)
                                : (d.drift ? 4.9 : 10 + 12 * stability);
   // Grip already limits the attainable yaw. Keep counter-steering responsive
@@ -194,8 +261,22 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
   const double path = d.angle - d.slip;
   d.vx = sine(path) * d.v;
   const double ds = cosine(path) * d.v * dt * start.invArc;
+  const double prev = d.s;
   d.s += ds;
   d.x += d.vx * dt;
+  d.landing = decay(d.landing, dt);
+  const bool landed = jump(d, dt, prev);
+  if (d.flying)
+    d.airTime += dt;
+  if (landed || (!d.flying && d.airTime)) {
+    if (landed && d.airTime > .62) {
+      d.landing = .74;
+      d.jumps++;
+      d.charge = clamp(d.charge + 12, 0, 100);
+      d.coins += 50;
+    }
+    d.airTime = 0;
+  }
   // Remove the road's change in heading to preserve inertial direction.
   d.angle += at(d.s).heading - start.heading;
   d.pitch = approach(
@@ -214,7 +295,7 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
   if (absval(d.x) >= 9.2) {
     double side = sign(d.x), normal = absval(d.vx);
     d.x = side * 9.2;
-    if (d.vx * side > 0) {
+    if (d.vx * side > 0 && d.lift < .9) {
       if (previous_wall != side) {
         d.v = clamp(d.v - normal * .58, 0, d.v);
         const double angle = d.angle, rate = d.rate;
@@ -276,9 +357,11 @@ static void opponentsStep(double dt, int count) {
   for (int i = 0; i < count; i++) {
     auto &b = bots[i];
     const auto here = at(b.s);
+    const double prev = b.s;
     b.contact = decay(b.contact, dt);
     if (b.stun) {
       spinOut(b, dt, here.invArc);
+      jump(b, dt, prev);
       continue;
     }
     b.recovery = decay(b.recovery, dt);
@@ -301,10 +384,11 @@ static void opponentsStep(double dt, int count) {
     const double x = clamp(lane + b.avoid + b.offset, -8.83, 8.83);
     b.vx = clamp((x - b.x) / dt, -9, 9);
     b.x = x;
+    jump(b, dt, prev);
     b.yaw = clamp(b.vx / (10 + b.v), -.23, .23);
     for (int j = 0; j < i; j++) {
       auto &a = bots[j];
-      if (a.stun || a.recovery || b.recovery)
+      if (a.stun || a.recovery || b.recovery || absval(a.lift - b.lift) > 1.3)
         continue;
       if (absval(a.s - b.s) < 4.65 && absval(a.x - b.x) < 2.14) {
         auto &rear = a.s < b.s ? a : b;
@@ -313,6 +397,8 @@ static void opponentsStep(double dt, int count) {
         rear.s = lead.s - 4.66;
       }
     }
+    if (absval(d.lift - b.lift) > 1.3)
+      continue;
     double dx = b.x - d.x, dz = b.s - d.s;
     if (!b.passed && dz < 0) {
       b.passed = 1;
@@ -384,7 +470,8 @@ static void substep(double dt, double steer, int gas, int brake, int hand,
     if (p.s > d.s)
       break;
     d.nextItem++;
-    if (p.used || p.s < prev || p.s > d.s || absval(d.x - p.x) > 1.85)
+    if (d.lift > 1.95 || p.used || p.s < prev || p.s > d.s ||
+        absval(d.x - p.x) > 1.85)
       continue;
     p.used = 1;
     d.picked++;

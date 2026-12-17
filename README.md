@@ -1,6 +1,6 @@
-# DOSNAP · Redline Coast 5.0
+# DOSNAP · Redline Coast 6.0
 
-An offline arcade racer with seven original Blender cars, four rivals in each of 50 events across ten regions, touch and tilt steering, rival takedowns and collectible energy bottles.
+An offline arcade racer with seven original Blender cars, four rivals in each of 50 events across ten regions, touch and tilt steering, a live route map, 567 launch ramps, rival takedowns and collectible energy bottles.
 
 [Download Android APK](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/downloads/Redline-Coast.apk) · [Download browser build](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/index.html) · [APK checksum](downloads/SHA256SUMS)
 
@@ -8,11 +8,28 @@ An offline arcade racer with seven original Blender cars, four rivals in each of
 
 ## Start racing
 
-**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 4. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
+**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 5. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
 
 **Browser** users can open the downloaded HTML in a modern browser with WebGL 2, WebAssembly and hardware acceleration. If local HTML is restricted, run `python3 -m http.server 3000` in the project folder and visit `http://localhost:3000`.
 
-**Upgrading from 4.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. The old 24° full-lock setting moves to 15°. Other saved angles stay unchanged. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
+**Upgrading from 5.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. If you upgrade from 4.0, the old 24° full-lock setting moves to 15°. Other saved angles stay unchanged. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
+
+### Map and jumps
+
+Tap the map during a race to switch between **Live** and **Full Route**. The keyboard shortcut is **M** unless assigned to another control. Under **Settings → Driving → Route map** select **Left**, **Right** or **Off**.
+
+- The cyan arrow marks your car. Gold dots mark rivals and red dots mark spinning rivals. The counters include all four opponents. In Live mode distant cars stay at the edges until they get closer.
+- Pink marks identify ramps. A checkered flag marks the finish. Follow the distance and direction cue to line up with a ramp, or drive around it.
+
+![Ramp approach with live route map](art/ramp.png)
+
+Each level has 4 to 19 ramps. Hit the chevrons at speed to clear other cars. Faster approaches give more lift until the ramp reaches its launch limit. You can still steer in the air with reduced authority. Landing after more than 0.62 seconds in the air earns **50 points and 12 nitro**. Rivals can jump too.
+
+[Full route](art/route.png) · [Jump in progress](art/jump.png)
+
+Your position and time lock at the finish line. The car performs a 360° backflip with a moving camera and confetti. Tap **Skip** or press Android Back to go straight to the results. Devices that report a reduced motion preference skip the celebration automatically.
+
+![Finish flip](art/finish-flip.png)
 
 ### Choose your steering
 
@@ -114,6 +131,7 @@ Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run bui
 - `npm run district-test` checks WebGL rendering in four settings and migration from 4.0, including personal times, steering angles and stars.
 - The prebuilt street textures ship in `art/`. To regenerate them, install `@napi-rs/canvas@0.1.100` separately and run `node art/streets.cjs /path/to/photos` from the project root. The script lists the input files.
 - `node tests/benchmark.mjs /path/to/v4` compares the median time for 120,000 simulation steps on each version’s own first route. It does not measure graphics or phone FPS.
+- `npm run stunt-test` checks all 567 ramps, landing rewards, rival clearance and both map modes on all routes. A controlled WebGL run checks the map settings, time at the line, flip, skip, reduced motion and next level.
 - `npm run mobile-test` checks manual launch, bottle collection, boost, simultaneous touch, steering slides, a wreck, rotation, pause and graphics budgets.
 - `npm run tour-test` checks the garage, stage selection, controls, layout editing and persistence. Screenshots go to `test-output/`.
 - `node tests/sound.cjs` renders all seven cars offline and checks signal levels and pause behavior.

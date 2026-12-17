@@ -1,3 +1,4 @@
+import { planJumps } from './jumps.js'
 export const models = [
   {
     name: 'Falken R6',
@@ -224,6 +225,7 @@ export function route(id) {
     height,
     length,
     metresLeft,
+    ramps: planJumps(id, land, length, slope, center),
     km,
     target,
     goal,

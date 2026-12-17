@@ -59,7 +59,13 @@ export class Race {
     if (course.length > wasm.sampleCapacity() * 3)
       throw new RangeError('Route exceeds road capacity')
     array(wasm.samples(), course.length).set(course)
+    if (stage.ramps.length > wasm.rampCapacity())
+      throw new RangeError('Too many ramps')
+    stage.ramps.forEach((ramp, i) =>
+      Object.assign(record(wasm.ramps(), fields.Ramp, i), ramp),
+    )
     const specs = {
+      rampCount: stage.ramps.length,
       ...this.car,
       finish,
       surface: stage.surface,

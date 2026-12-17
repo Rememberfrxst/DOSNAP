@@ -1,3 +1,5 @@
+import { finishPose, finishCamera, confetti, duration } from './finish.js'
+import { createMap } from './route-map.js'
 import { createTilt } from './tilt.js'
 import { menu as setupMenu, prefs, save, idLabel } from './menu.js'
 import { Sound } from './audio.js'
@@ -12,12 +14,14 @@ import { initBottles } from './bottles.js'
 
 const $ = (id) => document.getElementById(id),
   body = document.body
-let resetClock = false
+let resetClock = false,
+  finale = 0
 setStage(prefs.id)
 const pressed = new Set(),
   touch = touchControls()
 const sound = new Sound(prefs)
 const tilt = createTilt(prefs, save)
+const routeMap = createMap(prefs)
 let mode = 'loading',
   race = new Race(prefs.car),
   count = 3,
@@ -39,7 +43,7 @@ function change(next) {
   resetClock = true
   mode = body.dataset.mode = next
   tilt.sync()
-  if (['pause', 'finish', 'menu'].includes(next)) {
+  if (['pause', 'finish', 'menu', 'celebrate'].includes(next)) {
     pressed.clear()
     touch.clear()
     document
@@ -86,6 +90,8 @@ function notice(r) {
   if (mode === 'count') return ''
   if (r.crash) return 'WRECK   /   RESET ' + r.crash.toFixed(1)
   if (r.koTimer) return 'TAKEDOWN  +100'
+  if (r.flying) return 'AIR  ' + r.airTime.toFixed(2) + ' S'
+  if (r.landing) return 'LANDING  +50'
   if (r.hit) return 'IMPACT'
   if (r.wall) return r.wall < 0 ? 'STEER RIGHT  ❯❯' : '❮❮  STEER LEFT'
   if (r.shield)
@@ -104,6 +110,17 @@ function notice(r) {
     )
   if (r.nearMiss) return 'NEAR MISS'
   if (r.splitUntil > r.time) return 'GATE ' + r.sector + '   /   ' + r.split
+  const ramp = stage.ramps[r.nextRamp]
+  if (ramp && r.v > 6 && ramp.s - r.s < 142) {
+    const dx = ramp.x - r.x
+    return (
+      'RAMP  ' +
+      (Math.abs(dx) < ramp.width * 0.5 ? '↑' : dx > 0 ? '→' : '←') +
+      '  ' +
+      Math.ceil(ramp.s - r.s) +
+      ' M'
+    )
+  }
   if (r.drift) return 'DRIFT'
   if (r.boost) return 'NITRO'
   if (r.v < 1)
@@ -145,11 +162,24 @@ function finishRace() {
     race.crashes +
     ' WRECKS   •   ' +
     race.takedowns +
-    ' KO'
+    ' KO   •   ' +
+    race.jumps +
+    ' JUMPS'
   $('resume').textContent = clear && stage.id < 49 ? 'NEXT LEVEL' : 'RACE AGAIN'
-  change('finish')
+  finale = 0
+  $('crossing').textContent =
+    'P' + race.rank + ' / 5    •    ' + clock(race.time)
+  change(
+    matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'finish'
+      : 'celebrate',
+  )
   sound.beep(clear ? 880 : 240, 0.65)
 }
+function skipFinish() {
+  if (mode === 'celebrate') change('finish')
+}
+$('skip').onclick = skipFinish
 $('start').onclick = $('restart').onclick = start
 $('pause').onclick = pause
 $('resume').onclick = () => {
@@ -189,6 +219,11 @@ addEventListener('keydown', (e) => {
     pressed.add(e.code)
   }
   if (e.repeat) return
+  if (mode === 'celebrate' && ['Escape', 'Enter', 'Space'].includes(e.code)) {
+    e.preventDefault()
+    skipFinish()
+    return
+  }
   if (e.code === 'Escape' || e.code === 'KeyP') pause()
   if (e.code === 'KeyR' && mode !== 'loading') start()
   if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') {
@@ -202,6 +237,7 @@ function suspend() {
   pressed.clear()
   touch.clear()
   if (mode === 'run') pause()
+  if (mode === 'celebrate') skipFinish()
   if (mode === 'count') change('menu')
 }
 addEventListener('blur', suspend)
@@ -255,6 +291,7 @@ async function init() {
   const rim = new T.DirectionalLight(0xffceb9, 1.72)
   rim.position.set(-19, 21, 18)
   scene.add(rim)
+  const streamers = confetti(scene)
   const fx = effects(scene, cam),
     rubber = trails(scene)
   const fleet = await cars(scene)
@@ -353,6 +390,15 @@ async function init() {
       if (Math.ceil(count) < before) sound.beep(count <= 0 ? 820 : 410)
       $('count').textContent = Math.ceil(count)
       if (count <= 0) change('run')
+    } else if (mode === 'celebrate') {
+      const before = finale
+      finale = Math.min(duration, finale + tick)
+      if (before < 0.24 && finale >= 0.24)
+        sound.burst(410, 0.28, 0.7, false, 1260)
+      if (before < 2.11 && finale >= 2.11) {
+        sound.burst(155, 0.65, 0.4, false, 43)
+        sound.burst(1550, 0.23, 0.17, true)
+      }
     } else if (mode === 'run') {
       race.step(tick, controls)
       const gate = Math.floor((4 * race.s) / finish)
@@ -366,12 +412,14 @@ async function init() {
     }
     if (!draw && mode === 'run') return
     if (mode !== 'menu') sound.play(race, mode, controls)
-    const { s, x, v, boost, drift, charge, rank, time, hit, flash, vx } = race
+    const show = mode === 'celebrate'
+    const pose = show ? finishPose(race, finale) : race
+    const { s, x, v, boost, drift, charge, rank, time, hit, flash, vx } = pose
     const menu = mode === 'menu',
       portrait = cam.aspect <= 1
     const showcase = body.dataset.panel === 'Garage'
     fleet[prefs.car](
-      race,
+      pose,
       dt,
       true,
       controls.brake || drift,
@@ -384,13 +432,16 @@ async function init() {
       fleet[i](
         b,
         dt,
-        !!b && !menu && b.s > s - 12 && b.s < s + 295,
+        !!b && !menu && !show && b.s > s - 12 && b.s < s + 295,
         false,
         b ? b.s - s : 0,
       )
     }
-    bottles(race, t, !menu)
-    if (menu) {
+    bottles(race, t, !menu && !show)
+    streamers(race, show ? finale : 0)
+    if (show) {
+      finishCamera(cam, race, pose, finale, portrait)
+    } else if (menu) {
       const angle =
         -heading(0) +
         (showcase
@@ -423,12 +474,16 @@ async function init() {
       const hood = prefs.camera === 'Hood' && !race.crash,
         far = prefs.camera === 'Far' || race.crash
       const target =
-        (portrait ? 78 : hood ? 72 : 58) + v * 0.097 + (boost ? 9 : 0) + ko * 6
+        (portrait ? 78 : hood ? 72 : 58) +
+        v * 0.097 +
+        (boost ? 9 : 0) +
+        ko * 6 +
+        race.lift * 1.2
       cam.fov += (target - cam.fov) * (1 - Math.exp(-dt * 6))
       const chase = trackPos(
         s - (far ? 9.6 : 7.52) - ko * 3.8 - (portrait ? 2 : 0),
         clamp(x * 0.97 - Math.sin(race.angle) * 3.1, -9.83, 9.83),
-        (far ? 4.55 : 3.04) + v * 0.004 + ko * 0.81,
+        (far ? 4.55 : 3.04) + v * 0.004 + ko * 0.81 + race.lift * 0.72,
       )
       cam.position.copy(chase)
       cam.position.x += hit * (Math.random() - 0.5) * 0.62
@@ -439,13 +494,24 @@ async function init() {
         trackPos(
           s + 12,
           x * 0.94 + clamp(Math.sin(race.angle) * 7, -3.75, 3.75),
-          0.76,
+          0.76 + race.lift * 0.56,
         ),
       )
       if (hood) {
-        cam.position.copy(trackPos(s + 1.22, x, 1.39))
-        cam.lookAt(trackPos(s + 23, x + race.yaw * 9, 0.1))
+        cam.position.copy(trackPos(s + 1.22, x, 1.39 + race.lift))
+        cam.lookAt(
+          trackPos(
+            s + 23,
+            x + race.yaw * 9,
+            0.1 + race.lift * 0.83 + race.incline * 12,
+          ),
+        )
       }
+      if (race.landing)
+        cam.position.y -=
+          Math.sin((0.74 - race.landing) * 31) *
+          0.28 *
+          Math.exp(-(0.74 - race.landing) * 8)
       cam.rotateZ(-vx * 0.0022 + hit * 0.06 * Math.sin(time * 42))
       if (
         now - lastHud > (time === 0 ? 120 : 50) ||
@@ -453,6 +519,7 @@ async function init() {
         resetClock
       ) {
         lastHud = now
+        routeMap(race, now)
         hudText('posLabel', 'POS')
         hudText('pos', rank)
         hudText('field', ' / 5')
@@ -500,8 +567,9 @@ async function init() {
     cam.updateProjectionMatrix()
     fx(race, dt, mode === 'run')
     rubber(race, mode === 'run')
-    scenery(cam, s, t, quality.distance, race)
+    scenery(cam, s, t, quality.distance, pose)
     renderer.render(scene, cam)
+    if (show && finale >= duration) change('finish')
   }
   renderer.setAnimationLoop(update)
 }

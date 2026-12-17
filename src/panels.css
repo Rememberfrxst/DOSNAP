@@ -1060,3 +1060,173 @@ nav svg {
     font-size: 11px;
   }
 }
+
+#routeMap {
+  position: absolute;
+  top: max(25vh, calc(var(--edge, 4vh) + 90px));
+  left: var(--pad);
+  width: clamp(104px, 15.4vh, 156px);
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #090f20d9, #0d152790);
+  border: 1px solid #ffffff35;
+  color: #fff;
+  touch-action: manipulation;
+  font: 700 clamp(9px, 1.35vh, 12px) Barlow;
+  pointer-events: auto;
+  overflow: hidden;
+  text-shadow: 0 1px 4px #0b1020;
+}
+#routeMap canvas {
+  height: clamp(81px, 20vh, 164px);
+  width: 100%;
+  display: block;
+  pointer-events: none;
+}
+.opponents,
+.mapLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  line-height: 1.2;
+  gap: 6px;
+  background: #0a102593;
+  padding: 4px 7px;
+}
+.opponents b {
+  color: #ffcc64;
+  font: var(--big);
+  font-size: 1.55em;
+  vertical-align: middle;
+  margin-right: 1px;
+}
+.mapLabel {
+  font-size: 0.96em;
+  letter-spacing: 0.07em;
+  color: #a2faff;
+  background: #09122594;
+  padding: 3px 7px;
+}
+#mapPct {
+  color: white;
+}
+#routeMap[aria-pressed='true'] {
+  background: #071325ce;
+  border-color: #78ebff87;
+}
+[data-map='Off'] #routeMap,
+#showtime {
+  display: none;
+}
+[data-map='Right'] #routeMap {
+  right: var(--pad);
+  left: auto;
+  top: max(31vh, calc(var(--edge, 4vh) + 110px));
+}
+[data-mode='celebrate'] header {
+  display: none;
+}
+[data-mode='celebrate'] #showtime {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  justify-content: start;
+  align-items: center;
+  flex-direction: column;
+  padding-top: 6vh;
+  gap: 1.2vh;
+  background: linear-gradient(
+    #050c248c,
+    transparent 32%,
+    transparent 75%,
+    #040f2550
+  );
+  pointer-events: none;
+}
+#showtime strong {
+  font: var(--big);
+  font-size: clamp(40px, 10vh, 105px);
+  text-shadow: 0 6px 16px #0a0d2d99;
+  color: #ffd060;
+  letter-spacing: 0.04em;
+}
+#crossing {
+  background: #090d22bc;
+  letter-spacing: 0.11em;
+  border-radius: 4px;
+  padding: 5px 14px;
+  font-size: clamp(11px, 1.7vh, 18px);
+}
+.flagLine {
+  width: 17vh;
+  height: 1.25vh;
+  transform: skew(-20deg);
+  background: repeating-conic-gradient(#fff 0 25%, #101020 0 50%) 0/1.25vh
+    1.25vh;
+}
+#skip {
+  position: absolute;
+  bottom: max(5vh, env(safe-area-inset-bottom));
+  right: var(--pad);
+  color: white;
+  background: #101421cb;
+  border: 1px solid #ffffff64;
+  display: flex;
+  gap: 10px;
+  border-radius: 10px;
+  min-height: 44px;
+  padding: 0 18px;
+  pointer-events: auto;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #routeMap {
+    top: calc(var(--edge, 4vh) + 88px);
+    width: 108px;
+  }
+  #routeMap canvas {
+    height: clamp(64px, 22vh, 116px);
+  }
+  .opponents {
+    padding: 2px 6px;
+  }
+  /* Keep the map above the pedals and beside the speed readout. */
+  [data-map='Right'] #routeMap,
+  .swap[data-map='Left'] #routeMap {
+    top: calc(var(--edge, 4vh) + 46px);
+    width: clamp(90px, 13.4vw, 108px);
+  }
+  [data-map='Right'] #routeMap {
+    right: calc(var(--pad) + max(119px, 30vh));
+  }
+  .swap[data-map='Left'] #routeMap {
+    left: calc(var(--pad) + 106px);
+  }
+  [data-map='Right'] #routeMap canvas,
+  .swap[data-map='Left'] #routeMap canvas {
+    height: clamp(58px, 19vh, 102px);
+  }
+}
+@media (orientation: landscape) and (max-height: 398px) {
+  .tiltMode:not(.swap)[data-map='Left'] #recenter {
+    left: calc(var(--pad) + 115px);
+  }
+}
+@media (orientation: portrait) {
+  #routeMap,
+  [data-map='Right'] #routeMap {
+    top: calc(var(--edge, 5vh) + 164px);
+    width: 100px;
+  }
+  #routeMap canvas {
+    height: min(15vh, 120px);
+  }
+  #notice {
+    top: 23%;
+  }
+  #direction {
+    top: calc(var(--edge, 5vh) + 110px);
+  }
+}

@@ -478,7 +478,11 @@ export function districts({
         }
       }
     }
-    if (start % 320 === 0) {
+    // Keep gantries and lights out of the airborne path and finish orbit.
+    const overheadClear = (s) =>
+      s < stage.length - 12 &&
+      !stage.ramps.some((r) => s > r.s - 9 && s < r.s + 155)
+    if (start % 320 === 0 && overheadClear(start + 61)) {
       const s = start + 61
       beam(trackPos(s, 10.9, 0.5), trackPos(s, 10.9, 7), 0.21, 0x222733)
       beam(trackPos(s, 10.9, 6.9), trackPos(s, 1, 6.9), 0.16, 0x222733)
@@ -487,6 +491,7 @@ export function districts({
     if (!village)
       for (const pos of [40, 120]) {
         const s = start + pos
+        if (!overheadClear(s)) continue
         beam(trackPos(s, -11, 0), trackPos(s, -11, 7.56), 0.26, 0xe2ab33)
         beam(trackPos(s, -11, 7.56), trackPos(s, 7.2, 7.56), 0.16, 0x464342)
         for (const x of [-6, 0, 6]) {

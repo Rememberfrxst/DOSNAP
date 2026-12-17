@@ -1,0 +1,157 @@
+// Use a controlled frame clock in a test-only build of the game. The production
+// bundle does not expose race state, frame stepping or a finish shortcut.
+const { chromium } = require('playwright')
+const { build } = require('esbuild')
+const { gzipSync } = require('node:zlib')
+const fs = require('node:fs')
+const assert = require('node:assert/strict')
+const http = require('node:http')
+;(async () => {
+  const code = (
+    await build({
+      entryPoints: ['src/main.js'],
+      bundle: true,
+      write: false,
+      loader: { '.webp': 'dataurl', '.wav': 'binary', '.jpg': 'dataurl' },
+      plugins: [
+        {
+          name: 'clock',
+          setup(ctx) {
+            ctx.onLoad({ filter: /\.glb$/ }, ({ path }) => ({
+              loader: 'binary',
+              contents: gzipSync(fs.readFileSync(path)),
+            }))
+            ctx.onLoad({ filter: /main\.js$/ }, ({ path }) => ({
+              contents: fs.readFileSync(path, 'utf8').replace(
+                'renderer.setAnimationLoop(update)',
+                `
+ let now=performance.now()
+ window.drive={
+  prep(){start();change('run');Object.assign(race,{v:61,s:147,time:3,started:1});race.bots.forEach((b,i)=>{b.s=[112,131,245,288][i];b.v=52});pressed.add('KeyW')},
+  render(ms=100){update(now+=ms);return {s:race.s,air:race.flying,lift:race.lift,time:race.time,mode,finale}},
+  hop(){race.step(1.45,{gas:true});return race.lift},
+  cross(){Object.assign(race,{s:finish-.5,x:0,v:76,time:44,angle:0,yaw:0,lift:0,flying:0,crash:0})},
+  get results(){return prefs.records[0]},
+  get id(){return stage.id}
+ }
+ `,
+              ),
+            }))
+          },
+        },
+      ],
+    })
+  ).outputFiles[0].text
+  const html = fs
+    .readFileSync('index.html', 'utf8')
+    .replace(
+      /<script>[\s\S]*?<\/script>/,
+      () =>
+        '<script>' + code.replaceAll('</script', '<\\/script') + '</script>',
+    )
+  const server = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html')
+    res.end(html)
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader'],
+  })
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 820, height: 400 },
+      isMobile: true,
+      hasTouch: true,
+    })
+    const errors = []
+    page.on('pageerror', (e) => {
+      errors.push(e.message)
+      console.log(e.message)
+    })
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text().slice(0, 400))
+    })
+    await page.goto('http://127.0.0.1:' + server.address().port)
+    await page.waitForFunction(() => !!window.drive)
+    fs.mkdirSync('test-output', { recursive: true })
+    const snap = (name) =>
+      page.screenshot({ path: 'test-output/' + name + '.png', timeout: 65000 })
+    const draw = (ms) => page.evaluate((n) => drive.render(n), ms)
+    await page.evaluate(() => drive.prep())
+    await draw()
+    await draw()
+    await snap('approach')
+    assert.equal(await page.innerText('#pos'), '3')
+    assert.equal(await page.innerText('#ahead'), '2')
+    assert.equal(await page.innerText('#behind'), '2')
+    await page.tap('#routeMap')
+    await draw()
+    assert.equal(await page.innerText('#mapMode'), 'FULL ROUTE')
+    await snap('full-route')
+    await page.tap('#routeMap')
+    const lift = await page.evaluate(() => drive.hop())
+    assert.ok(lift > 2.5)
+    console.log('midair', await draw())
+    await snap('jump')
+    await page.evaluate(() => drive.cross())
+    const line = await draw()
+    console.log('timing line', line)
+    assert.equal(line.mode, 'celebrate')
+    assert.ok(
+      Math.abs((await page.evaluate(() => drive.results.time)) - line.time) <
+        1e-6,
+    )
+    await draw()
+    for (let i = 0; i < 9; i++) await draw(130)
+    await snap('finish-flip')
+    for (let i = 0; i < 14; i++) await draw(135)
+    assert.equal(await page.getAttribute('body', 'data-mode'), 'finish')
+    assert.equal(await page.evaluate(() => drive.results.time), line.time)
+    await snap('results')
+    await page.tap('#resume')
+    assert.equal(await page.evaluate(() => drive.id), 1)
+    const setMap = async (position) => {
+      await page.tap('#pause')
+      await page.tap('#tune')
+      await page.selectOption('[data-opt=map]', position)
+      await page.tap('#closePanel')
+      await page.tap('#resume')
+      await draw()
+      assert.equal(await page.getAttribute('body', 'data-map'), position)
+    }
+    await page.evaluate(() => drive.prep())
+    await draw()
+    await setMap('Right')
+    const map = await page.locator('#routeMap').boundingBox()
+    assert.ok(map.x > 410 && map.x + map.width < 820)
+    await snap('map-right')
+    await page.setViewportSize({ width: 640, height: 360 })
+    await draw()
+    await snap('map-compact')
+    await page.setViewportSize({ width: 820, height: 400 })
+    await setMap('Off')
+    assert.equal(await page.isVisible('#routeMap'), false)
+    await setMap('Left')
+    assert.ok(await page.isVisible('#routeMap'))
+    await page.evaluate(() => drive.cross())
+    assert.equal((await draw()).mode, 'celebrate')
+    await page.tap('#skip')
+    assert.equal(await page.getAttribute('body', 'data-mode'), 'finish')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.evaluate(() => drive.prep())
+    await draw()
+    await page.evaluate(() => drive.cross())
+    assert.equal((await draw()).mode, 'finish')
+    assert.deepEqual(errors, [])
+    console.log(
+      'Live map, route toggle, takeoff, frozen timing, finish flip, results, progression, map settings, skip and reduced motion passed',
+    )
+  } finally {
+    server.close()
+    await browser.close()
+  }
+})().catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})
