@@ -14,10 +14,11 @@ const drive = (r, seconds, controls = {}) => {
 }
 const r = new Race()
 drive(r, 2, { boost: true })
-assert.ok(r.v > 70 && r.charge < 11)
+assert.ok(r.v > 50 && r.v < 60 && r.charge < 13 && r.gear >= 3)
 drive(r, 0.25, { drift: true, right: true })
 assert.ok(r.drift && r.charge > 11 && r.vx > 0)
-drive(r, 3, { brake: true })
+r.bots = [] // Isolate the braking distance from impacts from behind.
+drive(r, 4, { brake: true })
 assert.equal(r.v, 0)
 const wall = new Race()
 drive(wall, 2, { left: true })

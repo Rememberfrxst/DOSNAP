@@ -1,79 +1,37 @@
+import { menu as setupMenu, prefs, save, idLabel } from './menu.js'
+import { Sound } from './audio.js'
+import { passed, objective, levels } from './stages.js'
 import { phone as mobile, display, touchControls } from './mobile.js'
 import * as T from 'three'
-import { Race, finish, clamp, heading, grade } from './race.js'
-import { world, trackPos } from './world.js'
-import { effects } from './effects.js'
+import { Race, finish, clamp, heading, grade, setStage, stage } from './race.js'
+import { world, trackPos, disposeTrack } from './world.js'
+import { effects, trails } from './effects.js'
 import { cars, initPads } from './cars.js'
 
 const $ = (id) => document.getElementById(id),
   body = document.body
 let resetClock = false
-const keys = {
-  KeyW: 'gas',
-  ArrowUp: 'gas',
-  ArrowDown: 'brake',
-  KeyS: 'brake',
-  ArrowLeft: 'left',
-  KeyA: 'left',
-  ArrowRight: 'right',
-  KeyD: 'right',
-  Space: 'drift',
-  ShiftLeft: 'boost',
-  ShiftRight: 'boost',
-}
+setStage(prefs.id)
 const pressed = new Set(),
   touch = touchControls()
-
-let audio,
-  engine,
-  volume,
-  filter,
-  muted = false
-function unlock() {
-  if (!window.AudioContext || muted) return
-  if (audio) {
-    audio.resume()
-    return
-  }
-  audio = new AudioContext()
-  engine = audio.createOscillator()
-  engine.type = 'sawtooth'
-  volume = audio.createGain()
-  volume.gain.value = 0
-  filter = audio.createBiquadFilter()
-  engine.connect(filter).connect(volume).connect(audio.destination)
-  engine.start()
-}
-function beep(freq, length = 0.16) {
-  if (!audio || muted) return
-  const osc = audio.createOscillator(),
-    amp = audio.createGain()
-  osc.frequency.value = freq
-  osc.connect(amp).connect(audio.destination)
-  amp.gain.value = 0.12
-  amp.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + length)
-  osc.start()
-  osc.stop(audio.currentTime + length)
-}
-function motor() {
-  if (!audio) return
-  const now = audio.currentTime,
-    v = race.v
-  engine.frequency.setTargetAtTime(44 + v * 0.87 + (v % 18) * 2.7, now, 0.05)
-  filter.frequency.setTargetAtTime(
-    220 + v * 6 + (race.boost ? 550 : 0),
-    now,
-    0.09,
-  )
-  volume.gain.setTargetAtTime(mode === 'run' && !muted ? 0.065 : 0, now, 0.045)
-}
+const sound = new Sound(prefs)
 let mode = 'loading',
-  race = new Race(),
+  race = new Race(prefs.car),
   count = 3,
-  best
-try {
-  best = Number(localStorage.redlineBest) || 0
-} catch {}
+  rotate = 0
+let ui, loadTrack
+function release() {
+  pressed.clear()
+  touch.clear()
+}
+function select(id) {
+  prefs.id = id
+  setStage(id)
+  race = new Race(prefs.car)
+  loadTrack()
+  ui.refresh()
+  save()
+}
 function change(next) {
   resetClock = true
   mode = body.dataset.mode = next
@@ -85,24 +43,27 @@ function change(next) {
       .forEach((b) => b.classList.remove('active'))
     $('impact').style.opacity = 0
   }
-  motor()
+  sound.play(race, mode)
 }
 function start() {
-  unlock()
-  race = new Race()
+  if (body.dataset.panel || mode === 'loading') return
+  release()
+  sound.open()
+  race = new Race(prefs.car)
   count = 3
   change('count')
-  beep(410)
+  sound.beep(410)
 }
 function pause() {
   if (mode === 'pause') {
-    unlock()
+    sound.open()
     change('run')
     return
   }
   if (mode !== 'run') return
   $('title').textContent = 'PAUSED'
-  $('summary').textContent = ''
+  $('overlay').querySelector('.tag').textContent = stage.name.toUpperCase()
+  $('summary').textContent = stage.goal
   $('resume').textContent = 'RESUME'
   change('pause')
 }
@@ -116,38 +77,47 @@ function clock(t) {
   )
 }
 function finishRace() {
-  const record = !best || race.time < best
-  if (record) {
-    best = race.time
-    try {
-      localStorage.redlineBest = best
-    } catch {}
+  const clear = passed(race),
+    prev = prefs.records[stage.id]
+  const best = !prev || race.time < prev.time
+  prefs.records[stage.id] = {
+    clear: clear || !!prev?.clear,
+    time: best ? race.time : prev.time,
   }
-  $('title').textContent = race.rank === 1 ? 'VICTORY' : 'FINISH'
+  save()
+  $('overlay').querySelector('.tag').textContent =
+    idLabel(stage.id) + ' / ' + stage.name.toUpperCase()
+  $('title').textContent = clear ? 'CLEARED' : 'TRY AGAIN'
   $('summary').textContent =
-    'POSITION  ' +
-    race.rank +
-    ' / 5     •     ' +
-    clock(race.time) +
+    objective(race) +
+    (stage.solo ? '' : '  •  P' + race.rank) +
     '\n' +
-    (record ? 'NEW PERSONAL BEST' : 'BEST  ' + clock(best))
-  $('resume').textContent = 'RACE AGAIN'
+    clock(race.time) +
+    '   •   ' +
+    (best ? 'PERSONAL BEST' : 'BEST ' + clock(prev.time))
+  $('resume').textContent = clear && stage.id < 49 ? 'NEXT LEVEL' : 'RACE AGAIN'
   change('finish')
-  beep(880, 0.65)
+  sound.beep(clear ? 880 : 240, 0.65)
 }
 $('start').onclick = $('restart').onclick = start
 $('pause').onclick = pause
-$('resume').onclick = () => (mode === 'finish' ? start() : pause())
+$('resume').onclick = () => {
+  if (mode === 'finish') {
+    if (passed(race) && stage.id < 49) select(stage.id + 1)
+    start()
+  } else pause()
+}
 $('home').onclick = () => {
-  race = new Race()
+  race = new Race(prefs.car)
   change('menu')
 }
 $('sound').onclick = () => {
-  muted = !muted
-  $('sound').classList.toggle('muted', muted)
-  unlock()
-  motor()
-  beep(680)
+  prefs.mute = !prefs.mute
+  save()
+  ui?.refresh()
+  sound.open()
+  sound.levels()
+  sound.beep(680)
 }
 if (
   !document.fullscreenEnabled ||
@@ -159,7 +129,11 @@ $('full').onclick = () =>
     ? document.exitFullscreen()
     : body.requestFullscreen().catch(() => {})
 addEventListener('keydown', (e) => {
-  if (e.code in keys) {
+  if (
+    e.code.startsWith('Arrow') ||
+    Object.values(prefs.keys).includes(e.code) ||
+    e.code === 'ShiftRight'
+  ) {
     e.preventDefault()
     pressed.add(e.code)
   }
@@ -167,7 +141,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') pause()
   if (e.code === 'KeyR' && mode !== 'loading') start()
   if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') {
-    if (mode === 'menu' || mode === 'finish') start()
+    if (mode === 'menu') start()
+    else if (mode === 'finish') $('resume').click()
     else if (mode === 'pause') pause()
   }
 })
@@ -182,21 +157,33 @@ addEventListener('blur', suspend)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     suspend()
-    audio?.suspend()
+    sound.ctx?.suspend()
   }
 })
 addEventListener('pagehide', suspend)
 addEventListener('orientationchange', () => touch.clear())
 function input() {
   const controls = {
-    gas: mobile.matches,
+    gas: mobile.matches && prefs.auto,
+    sensitivity: prefs.sensitivity / 100,
+    assist: prefs.assist / 100,
     left: false,
     right: false,
     boost: false,
     brake: false,
     drift: false,
   }
-  for (const code of pressed) controls[keys[code]] = true
+  for (const [action, code] of Object.entries(prefs.keys))
+    if (pressed.has(code)) controls[action] = true
+  for (const [code, action] of Object.entries({
+    ArrowUp: 'gas',
+    ArrowDown: 'brake',
+    ArrowLeft: 'left',
+    ArrowRight: 'right',
+  }))
+    if (pressed.has(code)) controls[action] = true
+  if (prefs.keys.boost === 'ShiftLeft' && pressed.has('ShiftRight'))
+    controls.boost = true
   for (const key of touch.values()) controls[key] = true
   return controls
 }
@@ -209,17 +196,50 @@ async function init() {
   })
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(44, 1, 0.08, 1500)
-  scene.add(new T.HemisphereLight(0xffecef, 0x967abb, 1.38))
+  const ambient = new T.HemisphereLight(0xffecef, 0x967abb, 1.38)
+  scene.add(ambient)
   const sun = new T.DirectionalLight(0xffdfac, 2.37)
   sun.position.set(42, 24, -32)
   scene.add(sun)
   const rim = new T.DirectionalLight(0xffceb9, 1.72)
   rim.position.set(-19, 21, 18)
   scene.add(rim)
-  const fx = effects(scene, cam)
-  const scenery = world(scene),
-    fleet = await cars(scene),
+  const fx = effects(scene, cam),
+    rubber = trails(scene)
+  const fleet = await cars(scene)
+  let scenery, pads, track
+  loadTrack = () => {
+    if (track) disposeTrack(track)
+    if (pads) {
+      pads.removeFromParent()
+      for (const p of pads.children) {
+        p.material.dispose()
+        p.geometry.dispose()
+      }
+    }
+    track = new T.Group()
+    scene.add(track)
+    scenery = world(track)
+    scene.fog = track.fog
     pads = initPads(scene, race.pads)
+    const dark = stage.sky === 'night',
+      overcast = stage.sky === 'rain'
+    sun.intensity = dark ? 0.45 : overcast ? 0.85 : 2.15
+    sun.color.set(dark ? 0x819eff : overcast ? 0xccdcff : 0xffdfac)
+    ambient.intensity = dark ? 0.67 : 1.37
+    rim.intensity = dark ? 1.11 : 1.57
+    rim.color.set(dark ? 0x87cefd : 0xffddd0)
+  }
+  loadTrack()
+  ui = setupMenu({
+    select,
+    release,
+    spin: (delta) => (rotate += delta),
+    audio: () => {
+      sound.open()
+      sound.levels()
+    },
+  })
   const screenProfile = display(renderer, cam)
   const redraw = () => {
     if (mode === 'pause' || mode === 'finish') {
@@ -243,6 +263,7 @@ async function init() {
   })
   function update(now) {
     if (document.hidden || mode === 'pause' || mode === 'finish') return
+    if (body.dataset.panel && body.dataset.panel !== 'Garage') return
     const quality = screenProfile.quality
     const fps = mode === 'menu' && mobile.matches ? 20 : quality.fps
     if (lastMode === mode && now < due - 1) return
@@ -262,45 +283,56 @@ async function init() {
     if (mode === 'count') {
       let before = Math.ceil(count)
       count -= dt
-      if (Math.ceil(count) < before) beep(count <= 0 ? 820 : 410)
+      if (Math.ceil(count) < before) sound.beep(count <= 0 ? 820 : 410)
       $('count').textContent = Math.ceil(count)
       if (count <= 0) change('run')
     } else if (mode === 'run') {
-      const flash = race.flash,
-        hit = race.hit
       const n = Math.ceil(dt * 120)
       for (let j = 0; j < n; j++) race.step(dt / n, controls)
-      if (flash < race.flash) beep(1080, 0.3)
-      if (hit < race.hit) beep(80, 0.38)
       if (race.s >= finish) finishRace()
     }
-    motor()
+    if (mode !== 'menu') sound.play(race, mode, controls)
     const { s, x, v, boost, drift, charge, rank, time, hit, flash, vx } = race
     const menu = mode === 'menu',
       portrait = cam.aspect <= 1
-    fleet[0](race, dt, true, controls.brake || drift)
-    race.bots.forEach((b, i) =>
-      fleet[i + 1](
+    const showcase = body.dataset.panel === 'Garage'
+    fleet[prefs.car](
+      race,
+      dt,
+      true,
+      controls.brake || drift,
+      0,
+      prefs.paint[prefs.car] ?? undefined,
+    )
+    let bot = 0
+    for (let i = 0; i < fleet.length; i++) {
+      if (i === prefs.car) continue
+      const b = race.bots[bot++]
+      fleet[i](
         b,
         dt,
-        !menu && b.s > s - 12 && b.s < s + 295,
+        !!b && !menu && b.s > s - 12 && b.s < s + 295,
         false,
-        b.s - s,
-      ),
-    )
+        b ? b.s - s : 0,
+      )
+    }
     pads.children.forEach((m, i) => {
       const p = race.pads[i]
       m.visible = !menu && !p.used && p.s > s - 7 && p.s < s + 260
     })
     if (menu) {
-      const angle = -heading(0) + 0.515 + 0.065 * Math.sin(t * 0.38)
-      const radius = portrait ? 7.4 : Math.max(6.51, 11.24 / cam.aspect)
+      const angle =
+        -heading(0) +
+        (showcase
+          ? rotate + 0.86 + 0.05 * Math.sin(t * 0.42)
+          : 0.565 + 0.057 * Math.sin(t * 0.38))
+      const radius = portrait ? 7.46 : Math.max(6.58, 11.68 / cam.aspect)
       cam.fov = portrait
         ? (2 * Math.atan(0.46 / cam.aspect) * 180) / Math.PI
         : 41
       cam.position.set(
-        -Math.sin(angle) * radius,
-        trackPos(0).y + 1.49 + 0.054 * Math.sin(t * 0.5),
+        trackPos(0).x - Math.sin(angle) * radius,
+        trackPos(0).y + (showcase ? 1.96 : 1.64) + 0.054 * Math.sin(t * 0.5),
         Math.cos(angle) * radius,
       )
       cam.lookAt(trackPos(0, 0, 0.92))
@@ -308,26 +340,38 @@ async function init() {
         innerWidth,
         innerHeight,
         portrait ? 0 : -innerWidth * 0.146,
-        portrait ? -innerHeight * 0.187 : 0,
+        portrait ? -innerHeight * (showcase ? 0.231 : 0.168) : 0,
         innerWidth,
         innerHeight,
       )
     } else {
       cam.clearViewOffset()
-      const target = (portrait ? 78 : 58) + v * 0.097 + (boost ? 9 : 0)
+      const hood = prefs.camera === 'Hood',
+        far = prefs.camera === 'Far'
+      const target =
+        (portrait ? 78 : hood ? 72 : 58) + v * 0.097 + (boost ? 9 : 0)
       cam.fov += (target - cam.fov) * (1 - Math.exp(-dt * 6))
       const chase = trackPos(
-        s - 6.5 - (portrait ? 2 : 0),
+        s - (far ? 9 : 6.75) - (portrait ? 2 : 0),
         x * 0.91,
-        3.05 + v * 0.004,
+        (far ? 4.55 : 3.04) + v * 0.004,
       )
       cam.position.copy(chase)
       cam.position.x += hit * (Math.random() - 0.5) * 0.4
       cam.lookAt(trackPos(s + 12, x * 0.82, 1.09))
+      if (hood) {
+        cam.position.copy(trackPos(s + 1.22, x, 1.39))
+        cam.lookAt(trackPos(s + 23, x + race.yaw * 9, 0.1))
+      }
       cam.rotateZ(-vx * 0.0029)
       if (now - lastHud > 45 || mode === 'finish' || time === 0) {
         lastHud = now
-        $('pos').textContent = rank
+        $('posLabel').textContent = stage.solo ? 'LEVEL' : 'POS'
+        $('pos').textContent = stage.solo ? idLabel(stage.id) : rank
+        $('field').textContent = stage.solo ? '' : ' / 5'
+        $('objective').textContent = objective(race)
+        $('gear').textContent =
+          'G' + race.gear + '  ·  ' + Math.round(race.rpm / 100) * 100 + ' RPM'
         $('time').textContent = clock(time)
         $('speed').textContent = Math.round(v * 3.6)
           .toString()
@@ -349,15 +393,18 @@ async function init() {
                       ? 'NITRO'
                       : v < 1
                         ? mobile.matches
-                          ? 'RELEASE BRAKE'
-                          : 'HOLD W TO ACCELERATE'
+                          ? prefs.auto
+                            ? 'RELEASE BRAKE'
+                            : 'HOLD GAS'
+                          : 'ACCELERATE'
                         : ''
         $('impact').style.opacity = hit * 1.44
       }
     }
     cam.updateProjectionMatrix()
     fx(race, dt, mode === 'run')
-    scenery(cam, s, t, quality.distance)
+    rubber(race, mode === 'run')
+    scenery(cam, s, t, quality.distance, race)
     renderer.render(scene, cam)
   }
   renderer.setAnimationLoop(update)

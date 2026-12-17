@@ -1,12 +1,13 @@
 {
   "name": "dosnap",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Redline Coast — a single-player 3D arcade sprint for keyboard and touch",
   "scripts": {
-    "test": "npm run build && node tests/race.mjs && node tests/render.cjs",
+    "test": "npm run build && node tests/fleet.mjs && node tests/race.mjs && node tests/championship.mjs && node tests/render.cjs",
     "build": "node build.mjs",
-    "model": "blender -b --python art/forge.py",
-    "mobile-test": "npm run build && node tests/mobile.cjs"
+    "model": "blender -b --python-exit-code 1 --python art/forge.py",
+    "mobile-test": "npm run build && node tests/mobile.cjs",
+    "tour-test": "npm run build && node tests/tour.cjs"
   },
   "repository": {
     "type": "git",

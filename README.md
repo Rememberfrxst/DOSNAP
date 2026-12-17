@@ -1,53 +1,68 @@
-# DOSNAP · Redline Coast
+# DOSNAP · Redline Coast 2.0
 
-Drive the Vela GT across 4.2 km of coastal highway in a five-car sunset sprint. Pass four AI drivers, hit cyan boost pads, and beat your personal best.
+Four original cars, 50 selectable events and ten regions in an offline arcade racer. The garage, controls, car paint and event results are saved locally when device storage is available.
 
-![Redline Coast gameplay](art/gameplay.png)
+[Download Android APK](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/downloads/Redline-Coast.apk) · [Download browser build](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/index.html) · [APK checksum](downloads/SHA256SUMS)
 
-## Mobile
+![Mobile gameplay](art/gameplay.png)
 
-[Download the Android test APK](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/downloads/Redline-Coast.apk) · [SHA-256 checksum](downloads/SHA256SUMS)
+## Start racing
 
-The APK bundles the offline game in Android System WebView. It requires Android 8.0 or newer, an up-to-date WebView and WebGL 2 support. Open the downloaded APK on Android to install. This is a locally signed test build distributed outside Google Play. It requests no Android permissions. Android package checks and Chromium mobile emulation have been run. Physical device performance and installation remain unverified.
+**Android** requires Android 8.0 or newer, a current Android System WebView and WebGL 2. Open the APK from Downloads. This is a test-signed package distributed outside Google Play. It uses the same package ID and signing certificate as version 1, bundles the game offline and requests no permissions. The Android app uses landscape orientation. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
 
-Use your left thumb to steer. Slide between arrows without lifting. Hold **DRIFT** with the other thumb to build charge, or **NITRO** to boost. The accelerator is automatic. The Android app runs in landscape, and the browser build also supports portrait.
+**Browser** users can open the downloaded HTML in a WebGL 2 browser with hardware acceleration. If the browser restricts local HTML, run `python3 -m http.server 3000` in the project folder and visit `http://localhost:3000`.
 
-Tap **AUTO** in the top row of the menu to change graphics settings. The game remembers the selection locally and can reduce the rendering resolution during a race. These are upper limits, and actual performance varies by device.
+Select **Garage**, swipe the car to inspect it, switch models with the arrows and tap a paint swatch. Use **Levels** to choose any region and event. The road follows the selected route. Steer to manage lateral movement and to compensate for cornering forces. Cyan pads refill nitro and give a speed boost. Hold Drift while steering above 62 km/h to build charge. Grip drops on wet roads and snow. Brake before a corner to avoid sliding into the barrier.
 
-| Mode | Race frame limit | Render budget | Use |
-| --- | ---: | ---: | --- |
-| Auto | 60 fps | 1 MP | Start here |
-| Eco | 30 fps | 0.49 MP | Reduce GPU load and heat |
-| HD | 60 fps | 1.85 MP | Sharper scenery on faster phones |
+![Garage](art/garage.png)
 
-The menu targets 20 fps on mobile. Pausing stops continuous scene rendering. Returning from another app requires tapping Resume during a race.
+| Model | Style | Engine character |
+| --- | --- | --- |
+| Falken R6 | Sport coupé | Six cylinders |
+| Strata S8 | Sportback | Eight cylinders |
+| Vela XR | Mid-engine GT | Ten cylinders |
+| Voss RS | Performance estate | Five cylinders |
 
-## Browser version
+All four body designs are original. Blender generates the vehicles, and Web Audio synthesizes engine harmonics, shifts, road noise, tyre slip, impacts and boost effects. Handling uses a road-relative arcade model with automatic gears, speed-dependent drag, gradients, grip limits, steering response and collision impulses.
 
-[Download the single-file game](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/index.html) and open the saved `index.html` in a browser with WebGL 2 and hardware acceleration. The models, shaders, code and fonts are all bundled. If your device restricts local HTML, serve the repository with `python3 -m http.server 3000` and visit `http://localhost:3000`.
+## Levels
 
-Press **Start Race**. The car follows the direction of the highway. Steer to hold a line through bends and avoid contact. Drift while steering above 80 km/h to recharge nitro. Driving over a cyan pad adds 36 points of charge and a burst of speed. After emptying the tank, let it recharge to 10 before boosting again.
+Each region contains five distinct routes. The **Levels** screen shows objectives, clears and personal bests. All 50 events are available from the start. Clear an event to continue directly to the next one.
 
-| Action | Keyboard |
+| Event | Goal |
 | --- | --- |
-| Accelerate / brake | W / S or ↑ / ↓ |
-| Steer | A / D or ← / → |
-| Drift | Space + steer |
-| Nitro | Shift |
-| Pause or resume | P or Escape |
-| Restart | R |
+| Sprint | Finish in the top three or top two |
+| Time attack | Beat the countdown |
+| Drift | Accumulate the required slide distance and finish |
+| Charge hunt | Cross the required number of boost pads and finish |
+| Showdown | Finish first |
 
-Touch controls appear on phones and narrow screens. Acceleration is automatic there. Landscape orientation gives you the widest view. The best time is stored locally when the browser allows it.
+## Controls
 
-## Build and test
+- **Settings → Driving** adjusts steering sensitivity, corner assistance and camera distance. Select Hood for a bonnet view.
+- **Settings → Touch** switches between automatic and manual acceleration, changes steering side and resizes buttons. Choose **Move buttons**, drag each control and press **Done**. Portrait and landscape positions are stored separately. Changing steering side or acceleration mode restores the default layout.
+- **Settings → Keys** remaps driving actions. The defaults are W / S for throttle and brake, A / D for steering, Space for drifting and Shift for nitro. Arrow keys also work. P or Escape pauses and R restarts.
+- **Settings → Audio** has separate engine and effects volume sliders and a mute option.
 
-Use Node.js 20 or newer. Install dependencies with `npm ci`, edit the files under `src/`, then run `npm run build` to regenerate the root HTML.
+Tap the graphics button on the mobile title screen to cycle profiles. Frame limits are targets. Resolution can decrease during a race to reduce GPU load.
 
-- `npm run model` regenerates `art/vela.glb` from `art/forge.py` with Blender 4.3.2 on PATH. Rebuild the HTML after changing the car.
-- `node tests/race.mjs` simulates steering, collisions, boosting and a complete winning run.
-- `npm test` rebuilds the game, runs the simulation, then starts a temporary loopback server for Chromium rendering and interaction tests. Set `CHROME` to your Chromium executable if it differs from `/usr/bin/chromium`. Screenshots go to `test-output/`.
+| Mode | Frame limit | Pixel budget |
+| --- | ---: | ---: |
+| Auto | 60 fps | 1 MP |
+| Eco | 30 fps | 0.49 MP |
+| HD | 60 fps | 1.85 MP |
 
-- `npm run mobile-test` tests a phone viewport with touch input, graphics modes, rotation, simultaneous steering and nitro, and pause/resume.
-- `android/build.sh` builds and verifies `dist/Redline-Coast.apk`. Set `ANDROID_HOME` with SDK platform 35 and build tools 35.0.0 installed. Use JDK 17 or 21 and zip/unzip. Set `ECJ` to an Eclipse compiler JAR to use it instead of javac. The script creates an ignored local test key in `dist/`. Keep it private. APK updates must use the same signing key, and rebuilding on another machine will produce a different signature.
+## Development
 
-This build uses Three.js, fflate, Barlow and Barlow Condensed. License notices are included in the generated HTML.
+Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run build` to regenerate the portable `index.html`. The source lives in `src/`.
+
+- `npm run model` regenerates all four GLB files with Blender 4.3.2 on PATH. Rebuild the HTML after model changes.
+- `npm test` runs driving and collision checks, a simulation of all 200 car and event combinations, and a Chromium rendering test. Set `CHROME` if the executable path differs from `/usr/bin/chromium`.
+- `npm run mobile-test` tests simultaneous touch input, steering slides, screen rotation, pause and graphics modes.
+- `npm run tour-test` checks the garage, stage selection, controls, layout editing and persistence. Screenshots are written to `test-output/`.
+- `node tests/sound.cjs` renders the four engine profiles offline and checks the sample levels and pause behavior.
+- `android/build.sh` builds and verifies `dist/Redline-Coast.apk`. Set `ANDROID_HOME` with SDK platform 35 and build tools 35.0.0 installed. Use JDK 17 or 21 and zip/unzip. Set `ECJ` to the Eclipse compiler JAR to use it instead of javac. The script creates an ignored local test key in `dist/`. Keep it private. Updating an installed APK requires the same signing key.
+
+## Asset credits
+
+The asphalt and cliff textures come from Poly Haven under [CC0](https://polyhaven.com/license). See [Asphalt 02](https://polyhaven.com/a/asphalt_02) and [Cliff Side](https://polyhaven.com/a/cliff_side). The build includes Three.js, fflate, Barlow and Barlow Condensed with license notices in the generated HTML.

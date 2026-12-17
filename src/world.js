@@ -1,6 +1,17 @@
+import roadPhoto from '../art/asphalt_02.jpg'
+import cliffPhoto from '../art/cliff_side.jpg'
 import * as T from 'three'
-import { center, height, heading, finish, bend } from './race.js'
+import { center, height, heading, finish, bend, stage } from './race.js'
 const { sin, cos, PI } = Math
+const textureLoader = new T.TextureLoader()
+const asphalt = textureLoader.load(roadPhoto)
+const cliffDiffuse = textureLoader.load(cliffPhoto)
+for (const map of [asphalt, cliffDiffuse]) {
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.anisotropy = 4
+}
+cliffDiffuse.repeat.set(3, 2)
+
 let seed = 982
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 export function texture(w, h, paint) {
@@ -47,9 +58,18 @@ varying vec3 pos;
 varying vec2 vUv;
 uniform float time;
 uniform sampler2D grain;
+uniform sampler2D asphalt;
+uniform vec3 headlights;
+uniform vec3 facing;
 float noise(vec2 p){return texture2D(grain,p/512.).r;}
 vec3 sun=normalize(vec3(.84,.209,-1.));
-vec3 haze=vec3(1.,.669,.57);
+uniform vec3 haze;
+uniform float night;
+uniform float rain;
+uniform float snow;
+uniform float noon;
+uniform vec3 horizon;
+uniform vec3 zenith;
 float sq(float x){return x*x;}
 `
 function shader(code, uniforms) {
@@ -65,14 +85,14 @@ void main(){
  vec3 d=normalize(pos-cameraPosition);
  float h=max(d.y,0.);
  float r=length(d-sun);
- vec3 c=mix(vec3(1.,.55,.4),vec3(1.,.69,.46),smoothstep(0.,.13,h));
- c=mix(c,vec3(.63,.48,.68),smoothstep(.09,.35,h));
- c=mix(c,vec3(.11,.23,.48),smoothstep(.26,.76,h));
- vec2 uv=d.xz/(h+.04)*vec2(5.,16.);
- float n=noise(uv)*.5+noise(uv*2.6)*.29+noise(uv*6.)*.15;
- c=mix(c,vec3(1.,.765,.715),smoothstep(.47,.66,n)*smoothstep(.09,.29,h)*.46);
- c+=vec3(1.,.61,.25)*.13/(r+.12);
- c=mix(c,vec3(1.,1.,.885),1.-smoothstep(.068,.070,r));
+ vec3 c=mix(horizon,zenith,smoothstep(.02,.52,h));
+ vec2 uv=d.xz/(h+.04)*vec2(6.,18.);
+ float n=noise(uv)*.45+noise(uv*2.27)*.28+noise(uv*5.1)*.16+noise(uv*13.)*.09;
+ c=mix(c,mix(vec3(1.,.875,.83),vec3(1.),noon),smoothstep(.41,.69,n)*smoothstep(.05,.26,h)*.59*(1.-night));
+ c+=vec3(1.,.58,.245)*.114/(r+.067)*(1.-night)*(1.-rain)*(1.-.66*noon);
+ c=mix(c,vec3(1.,1.,.89),(1.-smoothstep(.048,.050,r))*(1.-rain));
+ if(night>.5)c+=step(.996,noise(floor(d.xy*900.)+.5))*smoothstep(.13,.5,h);
+ c=mix(c,haze,1.-smoothstep(0.,.104,h));
  gl_FragColor=vec4(c,1.);
 }`
 const seaCode = `
@@ -83,30 +103,65 @@ void main(){
  float r=abs(d.x-sun.x);
  vec3 c=mix(vec3(.07,.27,.40),vec3(.69,.55,.62),smoothstep(-.45,.0,d.y));
  c+=.22*(a-.42)+vec3(1.,.62,.35)*pow(a,3.)*.55/(r+.035);
- gl_FragColor=vec4(mix(c,haze,smoothstep(130.,800.,distance(pos,cameraPosition))),1.);
+ gl_FragColor=vec4(mix(c*(1.-night*.73),haze,smoothstep(130.,800.,distance(pos,cameraPosition))),1.);
 }`
 const roadCode = `
 void main(){
  vec3 d=normalize(pos-cameraPosition);
  float dist=distance(pos,cameraPosition);
  float x=abs(vUv.x),s=vUv.y;
- float n=noise(vUv*64.)*.6+noise(vUv*24.)*.4;
- float grit=texture2D(grain,vUv*.19,-1.25).r;
- float wet=noise(vUv*vec2(4.,.55))*.7+noise(vUv*vec2(11.,1.9))*.3;
- float line=1.-smoothstep(.052,.095,abs(mod(x+2.6,5.2)-2.6));
- vec3 c=mix(vec3(.084,.085,.14),vec3(.30,.28,.38),wet);
- c+=.22*(n-.5)+.12*(grit-.5);
- c-=.058*smoothstep(.68,.97,cos(x*2.42));
+ vec2 uv=vUv;
+ vec3 aggregate=texture2D(asphalt,uv*.155).rgb;
+ float grit=texture2D(grain,uv*.18,-1.5).r;
+ float wet=noise(uv*vec2(1.98,.55))*.64+noise(uv*vec2(9.,1.9))*.36;
+ float fine=noise(uv*37.);
+ float tracks=smoothstep(.68,.99,cos((x-1.55)*3.625));
+ vec3 c=mix(vec3(.173,.174,.197),vec3(.246,.25,.285),wet);
+ c+=(aggregate-.347)*.68+.096*(grit-.5)+.06*(fine-.5)-tracks*.031;
+ c*=.9+.19*texture2D(asphalt,uv.yx*.054).g;
+ c+=snow*smoothstep(.41,.91,wet+pow(x*.095,3.))*.47;
+ // Repaired seams, lamp shadows and expansion joints.
+ float crack=abs(mod(x+.16*noise(uv*.61)+.052*fine,4.3)-2.15);
+ c*=1.-.27*(1.-smoothstep(.008,.03,crack))*(1.-smoothstep(2.,37.,dist));
+ c*=1.-.22*(1.-smoothstep(0.,.052,abs(mod(s,31.)-15.5)));
+ float shade=abs(mod(s-uv.x*.89+9.6,32.)-16.);
+ c*=1.-.23*(1.-smoothstep(.06,.22,shade))*smoothstep(2.,9.,x)*(1.-rain);
  float light=pow(max(0.,dot(d.xz,sun.xz)),23.);
- c+=vec3(1.,.47,.22)*(light*.54+.065)*smoothstep(.23,.74,wet+n*.16);
- c+=vec3(.26,.22,.23)*pow(1.-abs(d.y),10.);
+ c+=vec3(1.,.53,.27)*(light*.55+.055)*smoothstep(.23,.88,wet+fine*.16)*(1.-night)*(1.-rain)*(1.-.67*noon);
+ c+=horizon*(.24+.29*rain)*pow(1.-abs(d.y),11.);
+ c*=1.-night*.54;
+ float lamp=pow(max(0.,1.-abs(8.-x)*.31),3.)*(.5+.5*cos((s+5.)*.19635));
+ c+=mix(vec3(1.,.69,.37),vec3(.27,.73,1.),night)*lamp*(rain+night)*(.27+.35*wet);
+ vec3 lightDelta=pos-headlights;
+ float ahead=dot(lightDelta,facing);
+ float across=abs(dot(lightDelta,vec3(-facing.z,0.,facing.x)));
+ float beam=1.-smoothstep(.4,1.65+.21*max(ahead,0.),abs(across-.94));
+ c+=vec3(.4,.41,.46)*(night+rain*.38)*beam*smoothstep(1.8,4.,ahead)*(1.-smoothstep(8.,49.,ahead));
+ float line=1.-smoothstep(.057,.091,abs(mod(x+2.6,5.2)-2.6));
  float markings=max(line*step(mod(s,11.),4.)*step(x,9.),1.-smoothstep(.075,.11,abs(x-9.92)));
- c=mix(c,vec3(1.,.93,.82),markings*(.62+n*.37)*(1.-smoothstep(60.,160.,dist)));
- if(x>10.15)c=mix(vec3(.16,.14,.22),vec3(1.,.35,.12),step(mod(s,6.),3.))*(.74+.4*n);
+ c=mix(c,vec3(.96,.951,.87),markings*(.54+grit*.38)*(1.-smoothstep(60.,160.,dist)));
+ if(x>10.15)c=mix(vec3(.2,.2,.23),vec3(.99,.51,.1),step(mod(s,6.),3.))*(.58+.46*grit);
+ c*=1.-.49*smoothstep(9.25,10.65,x);
  gl_FragColor=vec4(mix(c,haze,smoothstep(65.,420.,dist)),1.);
 }`
 export function world(scene) {
-  scene.fog = new T.FogExp2(0xffb39b, 0.0031)
+  seed = 982 + stage.id * 7303
+  const { sky: weather, land } = stage
+  const night = weather === 'night',
+    rain = weather === 'rain',
+    snow = land === 'snow',
+    city = land === 'city',
+    desert = land === 'desert',
+    woods = land === 'pine' || snow
+  const rgb = (hex) => new T.Color(hex).convertLinearToSRGB()
+  const palette = {
+    day: [0xbce6ff, 0x2268ac],
+    sunset: [0xff995e, 0x383864],
+    rain: [0xbdc6cf, 0x233649],
+    night: [0x713268, 0x040824],
+    gold: [0xffbc77, 0x3e779f],
+  }[weather]
+  scene.fog = new T.FogExp2(stage.fog, rain ? 0.0045 : 0.0031)
   const grain = texture(512, 512, (c, w, h) => {
     let data = c.createImageData(w, h)
     for (let i = 0; i < data.data.length; i += 4) {
@@ -117,7 +172,20 @@ export function world(scene) {
   })
   grain.colorSpace = T.NoColorSpace
   grain.wrapS = grain.wrapT = T.RepeatWrapping
-  const uniforms = { time: { value: 0 }, grain: { value: grain } }
+  const uniforms = {
+    asphalt: { value: asphalt },
+    headlights: { value: new T.Vector3() },
+    facing: { value: new T.Vector3() },
+    time: { value: 0 },
+    grain: { value: grain },
+    haze: { value: rgb(stage.fog) },
+    horizon: { value: rgb(palette[0]) },
+    zenith: { value: rgb(palette[1]) },
+    night: { value: +night },
+    rain: { value: +rain },
+    snow: { value: +snow },
+    noon: { value: +(weather === 'day') },
+  }
   const sky = new T.Mesh(
     new T.SphereGeometry(1200, 48, 24),
     shader(skyCode, uniforms),
@@ -136,51 +204,135 @@ export function world(scene) {
     structure = new T.MeshLambertMaterial()
   const luminous = new T.MeshBasicMaterial()
   const palm = texture(512, 512, (c) => {
-    c.fillStyle = '#1b1a32'
-    for (let j = 0; j < 13; j++) {
+    const trunk = c.createLinearGradient(230, 0, 275, 0)
+    trunk.addColorStop(0, '#171727')
+    trunk.addColorStop(0.63, '#47323a')
+    trunk.addColorStop(1, '#957261')
+    c.fillStyle = trunk
+    c.beginPath()
+    c.moveTo(263, 512)
+    c.quadraticCurveTo(283, 340, 254, 177)
+    c.lineTo(239, 177)
+    c.quadraticCurveTo(262, 335, 233, 512)
+    c.fill()
+    for (let i = 0; i < 36; i++) {
+      const y = 192 + i * 9
+      c.fillStyle = '#150e173d'
+      c.fillRect(244 + 9 * sin(i * 0.108), y, 14, 3)
+    }
+    for (let j = 0; j < 18; j++) {
+      const extent = 105 + rand() * 139
+      const height = 125 + rand() * 244
+      const arc = 94 + rand() * 94
       c.save()
-      c.translate(252, 203)
-      c.rotate((j - 6) * 0.39)
-      let size = 124 + rand() * 110
-      for (let i = 0; i < 75; i++) {
-        let t = i / 75,
-          x = t * size,
-          y = -90 * t + 174 * t * t,
-          len = sin(t * PI) * 43
+      c.translate(246, 178)
+      c.scale(j % 2 ? 1 : -1, 1)
+      c.rotate(-1.03 + rand() * 1.32)
+      for (let i = 0; i < 54; i++) {
+        const t = i / 54,
+          x = extent * t,
+          y = height * t * t - arc * t * 1.65
+        const len = (26 + rand() * 48) * Math.pow(sin(t * PI), 0.75)
+        c.fillStyle = ['#23342b', '#1c2c29', '#3e5131', '#2e4335', '#50613c'][
+          Math.floor(rand() * 5)
+        ]
         c.beginPath()
         c.moveTo(x, y)
-        c.lineTo(x + 4, y)
-        c.lineTo(x + 11, y + len)
+        c.lineTo(x + 7, y - 2)
+        c.quadraticCurveTo(x + 12, y + len * 0.29, x + len * 0.41, y + len)
+        c.lineTo(x + 3, y + len * 0.28)
         c.fill()
       }
       c.restore()
     }
-    c.beginPath()
-    c.moveTo(260, 510)
-    c.quadraticCurveTo(290, 377, 257, 192)
-    c.lineTo(246, 192)
-    c.quadraticCurveTo(268, 377, 233, 510)
-    c.fill()
   })
   const palmMat = new T.MeshBasicMaterial({
     map: palm,
     alphaTest: 0.32,
     side: T.DoubleSide,
   })
-  const windowMap = texture(128, 512, (c, w, h) => {
+  const windowMap = texture(256, 1024, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, w, h)
-    g.addColorStop(0, '#ad7f95')
+    g.addColorStop(0, night ? '#372646' : rain ? '#708290' : '#ad7f95')
     g.addColorStop(0.43, '#544768')
     g.addColorStop(1, '#26263f')
     c.fillStyle = g
     c.fillRect(0, 0, w, h)
-    for (let j = 0; j < h; j += 9)
-      for (let i = 0; i < w; i += 9) {
-        c.fillStyle = rand() < 0.14 ? '#ffce92' : '#27294988'
-        c.fillRect(i, j, 7, 5)
+    for (let j = 0; j < h; j += 18)
+      for (let i = 0; i < w; i += 14) {
+        c.fillStyle =
+          rand() < (night ? 0.36 : 0.105)
+            ? rand() > 0.55
+              ? '#ffcf87'
+              : '#99d6ff'
+            : '#27294988'
+        c.fillRect(i, j, 12, 12)
+        c.fillStyle = '#12152775'
+        c.fillRect(i, j + 11, 13, 4)
+        c.fillStyle = '#171c2b'
+        c.fillRect(i + 5, j, 1, 12)
+        if (rand() > 0.6) c.fillRect(i, j, 13, 5)
+        if (i % 42 === 0) c.fillRect(i, j, 2, 18)
       }
   })
   const towers = new T.MeshBasicMaterial({ map: windowMap })
+  // Cutout branches on two intersecting planes preserve the tree silhouette at speed.
+  const needles = woods
+    ? texture(384, 768, (c) => {
+        c.fillStyle = '#47392a'
+        c.fillRect(185, 100, 14, 668)
+        c.lineCap = 'round'
+        for (let i = 0; i < 240; i++) {
+          const r = i / 240,
+            y = 635 - 618 * r,
+            w = (1 - r) * 134 + 6
+          const reach = (i % 2 ? 1 : -1) * w * (0.35 + rand() * 0.81)
+          const lift = rand() * 34 - 22
+          const shade = rand()
+          c.strokeStyle =
+            shade > 0.7 ? '#3d5b48' : shade > 0.3 ? '#1f4535' : '#153131'
+          c.lineWidth = 8
+          c.beginPath()
+          c.moveTo(192, y)
+          c.quadraticCurveTo(
+            192 + reach * 0.5,
+            y + 36,
+            192 + reach,
+            y + lift + 35,
+          )
+          c.stroke()
+          for (let j = 0; j < 21; j++) {
+            const a = j / 21,
+              x = 192 + reach * a,
+              v = y + 72 * a * (1 - a) + (lift + 35) * a * a
+            c.strokeStyle =
+              snow && j % 3 !== 0
+                ? shade > 0.4
+                  ? '#eefaff'
+                  : '#a9bccf'
+                : shade > 0.52
+                  ? '#396347'
+                  : '#243b30'
+            c.lineWidth = 2 + rand() * 6
+            c.beginPath()
+            c.moveTo(x, v)
+            c.lineTo(
+              x + Math.sign(reach) * (rand() * 16 + 7),
+              v - 10 + rand() * 28,
+            )
+            c.stroke()
+          }
+        }
+      })
+    : null
+  const fir = new T.MeshBasicMaterial({
+      map: needles,
+      alphaTest: 0.39,
+      side: T.DoubleSide,
+    }),
+    stone = new T.MeshLambertMaterial({ map: cliffDiffuse, flatShading: true })
+  const foliage = new T.PlaneGeometry(),
+    boulder = new T.DodecahedronGeometry(1, 1)
   const chunks = []
   for (let start = -160; start < finish + 200; start += 160) {
     const group = new T.Group()
@@ -230,6 +382,22 @@ export function world(scene) {
         beam(edge(0, 0.72), edge(2, 0.72), 0.22, 0x171729, structure, 0.119)
         if (s % 6 === 0)
           beam(edge(0, 0.62), edge(2, 0.62), 0.447, 0xffb675, luminous, 0.063)
+        if (s % 8 === 0) {
+          add(
+            luminous,
+            trackPos(s, side * 9.72, 0.028),
+            [0.117, 0.035, 0.255],
+            0xffdd8d,
+            heading(s),
+          )
+          add(
+            structure,
+            edge(0, 0.54),
+            [0.256, 0.7, 0.16],
+            0x292631,
+            heading(s),
+          )
+        }
         if (s % 32 === 0) {
           beam(edge(0, 0), edge(0, 8), 0.14, 0x24243a)
           beam(edge(0, 8), trackPos(s, side * 8, 8.58), 0.135, 0x24243a)
@@ -263,7 +431,10 @@ export function world(scene) {
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     geo.setIndex(index)
     group.add(new T.Mesh(geo, roadMat))
-    const bridge = [0, 160, 1600, 1760, 3360, 3520].includes(start)
+    const bridge =
+      land === 'palm'
+        ? [0, 160, 1600, 1760, 3360, 3520].includes(start)
+        : city && start % 1120 === 640
     if (bridge) {
       const s = start + 78
       for (let side of [-1, 1]) {
@@ -295,6 +466,106 @@ export function world(scene) {
           structure,
           1.85,
         )
+    } else if (woods || desert) {
+      for (const side of [-1, 1]) {
+        for (let k = 0; k < 16; k++) {
+          const s = start + k * 10
+          const color = snow ? 0xe2edff : desert ? 0xac5b36 : 0x3b5631
+          add(
+            structure,
+            trackPos(s, side * 42, -14.5),
+            [61, 28, 17],
+            color,
+            heading(s),
+          )
+          const size = 5 + rand() * 11
+          add(
+            stone,
+            trackPos(s, side * (22 + rand() * 23), -1),
+            [size * 0.68, size * (desert ? 1.62 : 0.85), size],
+            desert ? 0xff9063 : snow ? 0xe8f8ff : 0xa49b94,
+            rand() * 3,
+            boulder,
+          )
+          if (desert && k % 4 === 0) {
+            const h = 22 + rand() * 39
+            const p = trackPos(s, side * (65 + rand() * 55), h / 2 - 15)
+            for (let j = 0; j < 5; j++)
+              add(
+                structure,
+                p.clone().add(new T.Vector3(0, (j - 2) * h * 0.2, 0)),
+                [47 - j * 4, h * 0.215, 42 - j * 3],
+                j % 2 ? 0xae5230 : 0xcf7646,
+                0.3,
+              )
+          }
+          if (woods)
+            for (let j = 0; j < 3; j++) {
+              const h = 5 + rand() * 16
+              const base = trackPos(
+                s + rand() * 10,
+                side * (14 + rand() * 37),
+                -1,
+              )
+              const angle = rand() * 3
+              for (let n = 0; n < 2; n++)
+                add(
+                  fir,
+                  base.clone().add(new T.Vector3(0, h * 0.48, 0)),
+                  [h * 0.52, h, 1],
+                  j === 1 ? 0xccccee : 0xffffff,
+                  angle + PI * 0.5 * n,
+                  foliage,
+                )
+            }
+        }
+      }
+    } else if (city) {
+      for (const side of [-1, 1])
+        for (let k = 0; k < 10; k++) {
+          const s = start + k * 16
+          const H = 25 + rand() * 93
+          add(
+            towers,
+            trackPos(s, side * 30, H / 2 - 14),
+            [18, H, 15],
+            0xffffff,
+            heading(s),
+          )
+          add(
+            structure,
+            trackPos(s, side * 18, -6),
+            [14, 11.6, 22],
+            0x232336,
+            heading(s),
+          )
+          const neon = (k + side) % 3 === 0 ? 0xff3490 : 0x61eaff
+          beam(
+            trackPos(s, side * 19, 0.1),
+            trackPos(s, side * 19, H * 0.55),
+            0.21,
+            neon,
+            luminous,
+          )
+          if (start % 640 === 320) {
+            beam(
+              trackPos(s, side * 11, 0),
+              trackPos(s, side * 11, 10),
+              0.98,
+              0x292535,
+            )
+            if (side === 1) {
+              beam(trackPos(s, -11, 10), trackPos(s, 11, 10), 1, 0x373343)
+              beam(
+                trackPos(s, -11, 9.45),
+                trackPos(s, 11, 9.45),
+                0.18,
+                neon,
+                luminous,
+              )
+            }
+          }
+        }
     } else {
       for (let i = 0; i < 16; i++) {
         const s = start + rand() * 160,
@@ -326,35 +597,37 @@ export function world(scene) {
         )
       }
     }
-    for (let i = 0; i < 20; i++) {
-      const s = start + rand() * 160,
-        side = start < 0 || (start > 2800 && start < 3300) ? 1 : -1
-      const H = 24 + rand() ** 3 * 103,
-        w = 9 + rand() * 22
-      const p = trackPos(
-        s,
-        side * ((bridge ? 109 : 46) + rand() * 126),
-        H / 2 - 17,
-      )
-      add(towers, p, [w, H, w], 0xffffff, rand() * 0.8)
-      if (H > 81)
-        beam(
-          p.clone().add(new T.Vector3(0, H / 2, 0)),
-          p.clone().add(new T.Vector3(0, H / 2 + 10, 0)),
-          0.36,
-          0x201d36,
+    if (city || land === 'palm')
+      for (let i = 0; i < 20; i++) {
+        const s = start + rand() * 160,
+          side = start < 0 || (start > 2800 && start < 3300) ? 1 : -1
+        const H = 24 + rand() ** 3 * 103,
+          w = 9 + rand() * 22
+        const p = trackPos(
+          s,
+          side * ((bridge ? 109 : 46) + rand() * 126),
+          H / 2 - 17,
         )
-    }
+        add(towers, p, [w, H, w], 0xffffff, rand() * 0.8)
+        if (H > 81)
+          beam(
+            p.clone().add(new T.Vector3(0, H / 2, 0)),
+            p.clone().add(new T.Vector3(0, H / 2 + 10, 0)),
+            0.36,
+            0x201d36,
+          )
+      }
     // Outlying islands have continuous profiles across chunk boundaries.
     for (let side of [-1, 1])
       for (let layer of [0, 1]) {
         const verts = [],
+          edgeUV = [],
           faces = []
         for (let i = 0; i <= 40; i++) {
           const s = start + i * 4,
             u = s * 0.013 + side * 12 + layer * 45
           const h =
-            24 +
+            (woods ? 74 : 24) +
             layer * 31 +
             14 * sin(u) +
             9 * sin(3 * u) +
@@ -363,18 +636,29 @@ export function world(scene) {
             1.8 * sin(36 * u)
           const x = side * (211 + layer * 124 + 51 * sin(u * 0.43))
           verts.push(x, h, -s, x - side * (24 + 11 * sin(u * 5)), -5, -s)
+          edgeUV.push(s / 87, 0.04, s / 87, 1.12)
           let k = i * 2
           if (i < 40) faces.push(k, k + 1, k + 2, k + 1, k + 3, k + 2)
         }
         const cliff = new T.BufferGeometry()
         cliff.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
+        cliff.setAttribute('uv', new T.Float32BufferAttribute(edgeUV, 2))
         cliff.setIndex(faces)
         cliff.computeVertexNormals()
         group.add(
           new T.Mesh(
             cliff,
             new T.MeshLambertMaterial({
-              color: layer ? 0x986e84 : 0x503e69,
+              map: cliffDiffuse,
+              color: snow
+                ? 0xffffff
+                : woods
+                  ? 0x8a9d84
+                  : desert
+                    ? 0xdc8468
+                    : layer
+                      ? 0xab7f93
+                      : 0x815781,
               side: T.DoubleSide,
               flatShading: true,
             }),
@@ -402,7 +686,7 @@ export function world(scene) {
     tower.updateMatrix()
     district.setMatrixAt(i, tower.matrix)
   }
-  chunks[1].group.add(district)
+  if (city || land === 'palm') chunks[1].group.add(district)
   const banner = texture(1024, 128, (c) => {
     c.fillStyle = '#111020'
     c.fillRect(0, 0, 1024, 128)
@@ -426,11 +710,80 @@ export function world(scene) {
     pole.position.set(side * 10.6, 3.5, 0)
     end.add(pole)
   }
-  return (cam, s, time, distance) => {
+  // Local weather volume travels with the race camera.
+  let drops, initial
+  if (rain || snow) {
+    const vertices = []
+    for (let i = 0; i < 720; i++) {
+      const x = (rand() - 0.5) * 34,
+        y = rand() * 19,
+        z = -rand() * 33
+      vertices.push(x, y, z)
+      if (rain) vertices.push(x + 0.065, y - 0.72, z + 0.18)
+    }
+    initial = vertices
+    const geometry = new T.BufferGeometry()
+    geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    drops = snow
+      ? new T.Points(
+          geometry,
+          new T.PointsMaterial({
+            size: 0.057,
+            transparent: true,
+            opacity: 0.78,
+            depthWrite: false,
+          }),
+        )
+      : new T.LineSegments(
+          geometry,
+          new T.LineBasicMaterial({
+            transparent: true,
+            opacity: 0.24,
+            depthWrite: false,
+            color: 0xddeeff,
+          }),
+        )
+    scene.add(drops)
+  }
+  return (cam, s, time, distance, car) => {
+    uniforms.headlights.value.copy(trackPos(s, car.x))
+    const yaw = heading(s) - car.yaw
+    uniforms.facing.value.set(-sin(yaw), 0, -cos(yaw))
+    if (drops) {
+      drops.position.copy(cam.position)
+      drops.position.y -= 9
+      drops.rotation.y = heading(s)
+      const attr = drops.geometry.attributes.position,
+        a = attr.array
+      for (let i = 1; i < a.length; i += 3) {
+        a[i] =
+          rain && i % 6 === 4
+            ? a[i - 3] - 0.72
+            : (initial[i] - ((time * (snow ? 2.3 : 31)) % 19) + 19) % 19
+      }
+      attr.needsUpdate = true
+    }
     sky.position.copy(cam.position)
     sea.position.z = -s
     uniforms.time.value = time
     for (let c of chunks)
       c.group.visible = c.start > s - 420 && c.start < s + distance
   }
+}
+
+export function disposeTrack(group) {
+  const resources = new Set()
+  group.traverse((obj) => {
+    if (obj.isInstancedMesh) resources.add(obj)
+    if (obj.geometry) resources.add(obj.geometry)
+    if (obj.material) {
+      resources.add(obj.material)
+      if (obj.material.map && obj.material.map !== cliffDiffuse)
+        resources.add(obj.material.map)
+      if (obj.material.uniforms?.grain)
+        resources.add(obj.material.uniforms.grain.value)
+    }
+  })
+  for (const r of resources) r.dispose()
+  group.removeFromParent()
 }

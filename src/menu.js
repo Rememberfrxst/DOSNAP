@@ -1,0 +1,379 @@
+import { levels, models, regions } from './stages.js'
+const $ = (id) => document.getElementById(id),
+  body = document.body
+const defaults = {
+  id: 0,
+  car: 0,
+  paint: [null, null, null, null],
+  auto: true,
+  side: 'Left',
+  sensitivity: 100,
+  assist: 74,
+  size: 100,
+  engine: 80,
+  effects: 83,
+  mute: false,
+  camera: 'Chase',
+  layout: {},
+  records: {},
+  keys: {
+    gas: 'KeyW',
+    brake: 'KeyS',
+    left: 'KeyA',
+    right: 'KeyD',
+    boost: 'ShiftLeft',
+    drift: 'Space',
+  },
+}
+const fresh = () => JSON.parse(JSON.stringify(defaults))
+export const prefs = fresh()
+try {
+  Object.assign(prefs, JSON.parse(localStorage.redline2 || '{}'))
+} catch {}
+export function save() {
+  try {
+    localStorage.redline2 = JSON.stringify(prefs)
+  } catch {}
+}
+export const idLabel = (n) => String(n + 1).padStart(2, '0')
+const keyName = (k) =>
+  k
+    .replace(/^(Key|Digit)/, '')
+    .replace('ShiftLeft', 'Shift')
+    .replace('Arrow', '')
+const buttons = [...document.querySelectorAll('[data-key]')]
+const orientation = () => (innerWidth > innerHeight ? 'wide' : 'tall')
+export function layout() {
+  body.classList.toggle('manual', !prefs.auto)
+  body.classList.toggle('swap', prefs.side === 'Right')
+  body.style.setProperty('--scale', prefs.size / 100)
+  const positions = prefs.layout[orientation()] || {}
+  for (const button of buttons) {
+    const p = positions[button.dataset.key]
+    button.classList.toggle('moved', !!p)
+    if (p) {
+      button.style.setProperty('--x', p[0] * 100 + 'vw')
+      button.style.setProperty('--y', p[1] * 100 + 'dvh')
+    }
+  }
+}
+let waiting = null
+export function menu(actions) {
+  const drawer = $('drawer'),
+    content = $('content')
+  let zone = 0,
+    tab = 'Driving',
+    drag = 0
+  const paints = [
+    0xff4412, 0xffc529, 0x2178ee, 0x00af94, 0xb146eb, 0xe5ebff, 0x21283a,
+  ]
+  function refresh() {
+    const lvl = levels[prefs.id],
+      m = models[prefs.car]
+    $('event').innerHTML =
+      '<span></span>' +
+      idLabel(prefs.id) +
+      ' / 50 &nbsp; • &nbsp; ' +
+      lvl.mode.toUpperCase()
+    const [first, last] = lvl.name.toUpperCase().split(' ')
+    $('location').innerHTML = first + '<br><em>' + last + '</em>'
+    $('distance').textContent = lvl.km.toFixed(1) + ' KM'
+    $('goal').textContent = lvl.goal.toUpperCase()
+    $('currentCar').innerHTML =
+      '<small>' +
+      m.type.toUpperCase() +
+      '</small>' +
+      m.name.toUpperCase() +
+      ' ›'
+    $('sound').classList.toggle('muted', prefs.mute)
+    layout()
+  }
+  function open(name) {
+    drawer.hidden = false
+    body.dataset.panel = name
+    $('panelTitle').textContent = name.toUpperCase()
+    content.scrollTop = 0
+    actions.release()
+  }
+  function close() {
+    waiting = null
+    if (body.classList.contains('editing')) {
+      endEdit()
+      return
+    }
+    drawer.hidden = true
+    delete body.dataset.panel
+    refresh()
+    save()
+  }
+  function garage() {
+    open('Garage')
+    const m = models[prefs.car]
+    const selected = prefs.paint[prefs.car] ?? m.color
+    content.innerHTML = `<div id="showroom" aria-label="Drag to rotate the car"></div>
+    <div class="spec"><small>0${prefs.car + 1} / 04 &nbsp; • &nbsp; ${m.type.toUpperCase()}</small>
+    <h3>${m.name.toUpperCase()}</h3>
+    <p>${m.cyl} CYL &nbsp; · &nbsp; ${m.mass} KG &nbsp; · &nbsp; ${Math.round(m.top * 3.6)} KM/H</p>
+    ${[
+      ['Top speed', m.top],
+      ['Acceleration', m.drive * 6.3],
+      ['Grip', m.grip * 81],
+    ]
+      .map(
+        ([label, value]) =>
+          `<div class="meter">${label}<i><b style="width:${value}%"></b></i></div>`,
+      )
+      .join('')}
+    <div class="swatches">${[...new Set([m.color, ...paints])].map((c) => `<button aria-label="Paint #${c.toString(16)}" data-color="${c}" style="--paint:#${c.toString(16).padStart(6, '0')}" class="${selected === c ? 'chosen' : ''}"></button>`).join('')}</div>
+    <div class="choices"><button id="prevCar" aria-label="Previous car">‹</button><button id="chooseCar">DRIVE THIS CAR</button><button id="nextCar" aria-label="Next car">›</button></div></div>`
+    $('prevCar').onclick = () => switchCar(-1)
+    $('nextCar').onclick = () => switchCar(1)
+    $('chooseCar').onclick = close
+    content.querySelectorAll('[data-color]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          prefs.paint[prefs.car] = +b.dataset.color
+          save()
+          garage()
+        }),
+    )
+    const room = $('showroom')
+    room.onpointerdown = (e) => {
+      drag = e.clientX
+      room.setPointerCapture(e.pointerId)
+    }
+    room.onpointermove = (e) => {
+      if (room.hasPointerCapture(e.pointerId)) {
+        actions.spin((e.clientX - drag) * 0.012)
+        drag = e.clientX
+      }
+    }
+  }
+  function switchCar(delta) {
+    prefs.car = (prefs.car + 4 + delta) % 4
+    save()
+    garage()
+  }
+  function events() {
+    open('Levels')
+    const area = regions[zone]
+    const medals = Object.values(prefs.records).filter((r) => r.clear).length
+    content.innerHTML = `<div class="region">
+    <button id="prev" aria-label="Previous region">‹</button>
+    <select aria-label="Region" id="region">${regions.map((r, i) => `<option value="${i}" ${zone === i ? 'selected' : ''}>${idLabel(i)} &nbsp; ${r.name.toUpperCase()}</option>`).join('')}</select>
+    <button id="next" aria-label="Next region">›</button>
+   </div>
+   <div class="events">${levels
+     .slice(zone * 5, zone * 5 + 5)
+     .map((l) => {
+       const record = prefs.records[l.id]
+       return `<button data-level="${l.id}" class="${prefs.id === l.id ? 'selected' : ''}">
+       <small>${idLabel(l.id)} ${record?.clear ? '✓' : ''}</small>
+       <strong>${l.mode.toUpperCase()}</strong>
+       <span>${l.goal}</span>
+       <span>${l.km.toFixed(1)} km</span>
+       <b>${record ? 'PB ' + record.time.toFixed(2) + ' s' : '—'}</b>
+      </button>`
+     })
+     .join('')}</div>
+   <div class="details"><span>${area.land.toUpperCase()} / ${area.sky.toUpperCase()}</span><span>${medals} / 50 CLEARED</span></div>`
+    $('prev').onclick = () => {
+      zone = (zone + 9) % 10
+      events()
+    }
+    $('next').onclick = () => {
+      zone = (zone + 1) % 10
+      events()
+    }
+    $('region').onchange = (e) => {
+      zone = +e.target.value
+      events()
+    }
+    content.querySelectorAll('[data-level]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          close()
+          actions.select(+b.dataset.level)
+          refresh()
+          save()
+        }),
+    )
+  }
+  function slider(key, label, min, max) {
+    return `<label>${label}<input type="range" min="${min}" max="${max}" data-opt="${key}" value="${prefs[key]}"><output>${prefs[key]}%</output></label>`
+  }
+  function choice(key, label, values) {
+    return `<label>${label}<select data-opt="${key}">${values.map(([v, title]) => `<option value="${v}" ${v === prefs[key] ? 'selected' : ''}>${title}</option>`).join('')}</select></label>`
+  }
+  function settings() {
+    open('Settings')
+    waiting = null
+    const tabs = ['Driving', 'Touch', 'Keys', 'Audio']
+    const options = {
+      Driving:
+        slider('sensitivity', 'Steering sensitivity', 50, 150) +
+        slider('assist', 'Corner assist', 0, 100) +
+        choice('camera', 'Camera', [
+          ['Chase', 'Chase'],
+          ['Far', 'Wide'],
+          ['Hood', 'Hood'],
+        ]),
+      Touch:
+        choice('auto', 'Acceleration', [
+          [true, 'Auto'],
+          [false, 'Manual'],
+        ]) +
+        choice('side', 'Steering side', [
+          ['Left', 'Left'],
+          ['Right', 'Right'],
+        ]) +
+        slider('size', 'Button size', 78, 120) +
+        '<button id="editLayout">MOVE BUTTONS</button>',
+      Keys:
+        '<div class="bindings">' +
+        Object.entries(prefs.keys)
+          .map(
+            ([action, key]) =>
+              `<button data-bind="${action}">${action.toUpperCase()} <kbd>${keyName(key)}</kbd></button>`,
+          )
+          .join('') +
+        '</div><p>Choose an action, then press a key. P pauses, R restarts. Arrow keys also work.</p>',
+      Audio:
+        choice('mute', 'Sound', [
+          [false, 'On'],
+          [true, 'Off'],
+        ]) +
+        slider('engine', 'Engine', 0, 100) +
+        slider('effects', 'Effects', 0, 100),
+    }
+    content.innerHTML = `<div class="tabs">${tabs.map((t) => `<button class="${tab === t ? 'chosen' : ''}" data-tab="${t}">${t}</button>`).join('')}</div><div class="options">${options[tab]}</div><button id="defaults">RESET SETTINGS</button>`
+    content.querySelectorAll('[data-tab]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          tab = b.dataset.tab
+          settings()
+        }),
+    )
+    content.querySelectorAll('[data-opt]').forEach(
+      (el) =>
+        (el.oninput = () => {
+          const key = el.dataset.opt
+          if (el.type === 'range') {
+            prefs[key] = +el.value
+            el.nextElementSibling.value = el.value + '%'
+          } else
+            prefs[key] =
+              typeof prefs[key] === 'boolean' ? el.value === 'true' : el.value
+          if (['side', 'auto'].includes(key)) prefs.layout = {}
+          refresh()
+          save()
+          actions.audio()
+        }),
+    )
+    content.querySelectorAll('[data-bind]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          if (waiting)
+            waiting.querySelector('kbd').textContent = keyName(
+              prefs.keys[waiting.dataset.bind],
+            )
+          waiting = b
+          b.querySelector('kbd').textContent = 'Press key'
+        }),
+    )
+    $('defaults').onclick = () => {
+      const { records, paint, car, id } = prefs
+      Object.assign(prefs, fresh(), { records, paint, car, id })
+      refresh()
+      save()
+      settings()
+      actions.audio()
+    }
+    if ($('editLayout'))
+      $('editLayout').onclick = () => {
+        body.classList.add('editing')
+        $('editBar').hidden = false
+        drawer.hidden = true
+        layout()
+      }
+  }
+  function endEdit() {
+    body.classList.remove('editing')
+    $('editBar').hidden = true
+    save()
+    settings()
+  }
+  $('saveLayout').onclick = endEdit
+  $('clearLayout').onclick = () => {
+    prefs.layout[orientation()] = {}
+    layout()
+  }
+  for (const b of buttons) {
+    let editing = false
+    b.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!body.classList.contains('editing')) return
+        e.stopImmediatePropagation()
+        editing = true
+        b.setPointerCapture(e.pointerId)
+      },
+      true,
+    )
+    b.addEventListener('pointermove', (e) => {
+      if (!editing) return
+      const r = b.offsetWidth / 2
+      const area = (prefs.layout[orientation()] ??= {})
+      area[b.dataset.key] = [
+        Math.max(r + 6, Math.min(innerWidth - r - 6, e.clientX)) / innerWidth,
+        Math.max(64 + r, Math.min(innerHeight - r - 6, e.clientY)) /
+          innerHeight,
+      ]
+      layout()
+    })
+    b.addEventListener('lostpointercapture', () => {
+      editing = false
+    })
+  }
+  $('garage').onclick = $('currentCar').onclick = garage
+  $('levels').onclick = () => {
+    zone = Math.floor(prefs.id / 5)
+    events()
+  }
+  $('tune').onclick = $('settings').onclick = settings
+  $('closePanel').onclick = close
+  addEventListener('resize', layout)
+  addEventListener(
+    'keydown',
+    (e) => {
+      if (!body.dataset.panel) return
+      e.stopImmediatePropagation()
+      if (e.code === 'Escape') {
+        close()
+        return
+      }
+      if (waiting) {
+        e.preventDefault()
+        if (
+          !/^(Key(?![PR]$)[A-Z]|Digit[0-9]|Space|ShiftLeft|ShiftRight)$/.test(
+            e.code,
+          )
+        )
+          return
+        const old = prefs.keys[waiting.dataset.bind]
+        for (const k in prefs.keys)
+          if (prefs.keys[k] === e.code) prefs.keys[k] = old
+        prefs.keys[waiting.dataset.bind] = e.code
+        save()
+        settings()
+      } else if (
+        body.dataset.panel === 'Garage' &&
+        ['ArrowLeft', 'ArrowRight'].includes(e.code)
+      )
+        switchCar(e.code === 'ArrowLeft' ? -1 : 1)
+    },
+    true,
+  )
+  refresh()
+  return { refresh, close }
+}

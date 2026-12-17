@@ -5,6 +5,7 @@ const read = (f) => readFileSync(f, 'utf8')
 const code = await build({
   entryPoints: ['src/main.js'],
   bundle: true,
+  loader: { '.jpg': 'dataurl' },
   minify: true,
   write: false,
   plugins: [
@@ -20,7 +21,7 @@ const code = await build({
   ],
 })
 let html = read('src/index.html')
-  .replace('/*CSS*/', () => read('src/style.css'))
+  .replace('/*CSS*/', () => read('src/style.css') + read('src/panels.css'))
   .replace('/*JS*/', () =>
     code.outputFiles[0].text.replaceAll('</script', '<\\/script'),
   )

@@ -1,116 +1,236 @@
-"""Generate the original Vela GT in Blender. X across, Y forward, Z up."""
-import bpy as b, math, os
-from math import sin,cos,pi
+"""Procedural DOSNAP fleet. Dimensions in metres. +Y forward, Z up."""
+import bpy as b, math, os, bmesh
+from math import sin,cos,pi,sqrt,exp
+from mathutils import Vector
 b.ops.wm.read_factory_settings(use_empty=True)
+root=os.path.dirname(os.path.abspath(__file__))
 mats={}
-for name,col in dict(paint='ff4811',glass='112039',rubber='151523',carbon='242333',black='070914',alloy='adb5c5',led='ff1133',white='fdffff',brake='ffc735').items():
+for name,col in dict(paint='ff4811',glass='102039',rubber='151523',carbon='242333',black='070914',alloy='adb5c5',led='ff1133',white='fdffff',brake='ffc735',tint='640815').items():
     m=b.data.materials.new(name)
     m.diffuse_color=[(int(col[i:i+2],16)/255)**2.2 for i in (0,2,4)]+[1]
     mats[name]=m
 
-def finish(obj,mat,r=0):
-    obj.data.materials.append(mats[mat])
-    if r:
-        mod=obj.modifiers.new('Fillet','BEVEL')
-        mod.width=r
-        mod.segments=2
-        obj.modifiers.new('Normals','WEIGHTED_NORMAL')
-    return obj
+def mesh(vertices,faces,mat,smooth=False):
+    me=b.data.meshes.new(mat)
+    me.from_pydata(vertices,[],faces)
+    me.materials.append(mats[mat])
+    bm=bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+    for f in bm.faces: f.smooth=smooth
+    bm.to_mesh(me)
+    bm.free()
+    o=b.data.objects.new(mat,me)
+    b.context.collection.objects.link(o)
+    return o
 
-def box(p,size,mat,r=.012,rot=(0,0,0)):
-    b.ops.mesh.primitive_cube_add(size=1,location=p,rotation=rot)
-    o=b.context.object
-    o.dimensions=size
-    b.ops.object.transform_apply(location=False,rotation=False,scale=True)
-    return finish(o,mat,r)
-
-def cylinder(p,r,w,mat,axis=0):
-    b.ops.mesh.primitive_cylinder_add(vertices=40,radius=r,depth=w,location=p,rotation=(0,pi/2,0) if axis==0 else (pi/2,0,0))
-    return finish(b.context.object,mat,min(r*.12,.014))
-
-def shell(rows,mat,bevel=.018):
+def loft(rows,mat,smooth=True,caps=True):
     n=len(rows[0])
-    faces=[tuple(range(n)),tuple(range(n*(len(rows)-1),n*len(rows)))]
+    faces=[]
     for j in range(len(rows)-1):
         for i in range(n):
-            k=j*n+i
-            l=j*n+(i+1)%n
-            faces.append((k,l,l+n,k+n))
-    mesh=b.data.meshes.new('surface')
-    mesh.from_pydata(sum(rows,[]),[],faces)
-    o=b.data.objects.new(mat,mesh)
-    b.context.collection.objects.link(o)
-    b.context.view_layer.objects.active=o
-    import bmesh
-    bm=bmesh.new()
-    bm.from_mesh(mesh)
-    bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
-    bm.to_mesh(mesh)
-    bm.free()
-    finish(o,mat,bevel)
+            a=j*n+i
+            c=j*n+(i+1)%n
+            faces.append((a,c,c+n,a+n))
+    if caps:
+        faces.extend([tuple(range(n)),tuple(range(n*(len(rows)-1),n*len(rows)))])
+    return mesh(sum(rows,[]),faces,mat,smooth)
 
-def loft(sections,mat):
+def strip(path,r,mat,n=6):
+    pts=[Vector(p) for p in path]
     rows=[]
-    for y,w,base,top in sections:
-        side=[(w*.91,y,base),(w,y,base+.16),(w,y,top-.09),(w*.84,y,top+.015),(w*.58,y,top)]
-        rows.append(side+[(-x,y,z) for x,y,z in reversed(side)])
-    shell(rows,mat,.044)
+    for i,p in enumerate(pts):
+        d=(pts[min(i+1,len(pts)-1)]-pts[max(0,i-1)]).normalized()
+        if i==0: norm=d.orthogonal().normalized()
+        v=d.cross(norm).normalized()
+        norm=v.cross(d)
+        rows.append([p+norm*(r*cos(2*pi*k/n))+v*(r*sin(2*pi*k/n)) for k in range(n)])
+    loft(rows,mat)
 
-loft([(-2.22,1.01,.28,.92),(-1.86,1.086,.19,.99),(-1.38,1.1,.17,1.025),(-.65,1,.15,.91),(.65,.98,.15,.85),(1.36,1.06,.16,.9),(1.8,1.04,.18,.806),(2.27,.96,.24,.64)],'paint')
-loft([(-1.6,.86,.8,1),(-.55,.814,.81,1.36),(.23,.78,.79,1.352),(1.26,.84,.69,.866)],'glass')
-box((0,-.18,1.35),(1.37,.86,.058),'carbon',.028)
-box((0,-2.214,.624),(1.966,.094,.464),'black',.046)
-box((0,-2.23,.335),(1.98,.1,.183),'carbon',.028)
-box((0,-2.221,.188),(2.14,.26,.104),'black',.036)
-box((0,-2.281,.515),(.573,.039,.188),'alloy')
-box((0,-2.31,.515),(.55,.032,.164),'black')
-for z in [.455,.51,.565,.62]:
-    box((0,-2.264,z),(1.84,.01,.011),'carbon',.001)
-box((0,-2.269,.747),(1.8,.022,.028),'led')
-box((0,-2.01,1.11),(2.22,.244,.056),'carbon',.024,(-.11,0,0))
-for i in range(6):
-    box((0,-1.54+.122*i,1.045+.039*i),(1.28,.058,.028),'black',.009)
-for s in (-1,1):
-    box((s*.67,-2,1.004),(.047,.18,.22),'black',.01,(-.34,0,0))
-    box((s*1.1,-2.01,1.11),(.036,.31,.14),'paint')
-    box((s*.694,-.16,1.34),(.071,.92,.055),'paint')
-    box((s*.73,.723,1.11),(.057,1.205,.064),'paint',.02,(-.473,0,0))
-    box((s*.78,-1.04,1.147),(.128,1.266,.092),'paint',.026,(.35,0,0))
-    box((s*.991,0,.161),(.157,2.12,.127),'carbon')
-    box((s*1.024,0,.215),(.104,2.1,.027),'paint')
-    box((s*1.014,-.67,.544),(.071,.52,.41),'black',.034,(.27,0,0))
-    box((s*.941,.613,.986),(.345,.059,.046),'carbon')
-    box((s*1.092,.63,1.04),(.247,.19,.108),'paint',.044)
-    box((s*.71,2.212,.562),(.45,.17,.073),'white',.026)
-    box((s*.65,-2.273,.79),(.55,.033,.04),'led')
-    for i in range(5):
-        box((s*(.62+.066*i),-2.279,.695),(.039,.024,.063),'led',.006,(0,.32*s,0))
-    for i in range(2):
-        x=s*(.615+i*.207)
-        cylinder((x,-2.29,.357),.096,.147,'alloy',1)
-        cylinder((x,-2.323,.357),.079,.093,'black',1)
-    for i in range(3):
-        box((s*(.107+i*.161),-2.223,.224),(.032,.318,.212),'carbon',.008,(.27,0,0))
-    for y in (-1.432,1.446):
-        start=set(b.data.objects)
-        for x,r,w,m in [(1.001,.411,.292,'rubber'),(1.144,.324,.03,'carbon'),(1.157,.298,.02,'black'),(1.171,.076,.052,'alloy'),(1.201,.042,.02,'black')]:
-            cylinder((s*x,y,.412),r,w,m)
-        for i in range(10):
-            a=pi*i/5
-            box((s*1.172,y+.172*sin(a),.412+.172*cos(a)),(.031,.035,.247),'alloy',.009,(-a+.16,0,0))
-        for obj in set(b.data.objects)-start:
-            obj.name='wheel_'+str(s)+'_'+('back' if y<0 else 'front')
-# Bake modifiers and batch each wheel separately for rotation.
-b.ops.object.select_all(action='SELECT')
-b.ops.object.convert(target='MESH')
-for prefix in ['wheel_'+str(s)+'_'+('back' if y<0 else 'front') for s in (-1,1) for y in (-1.432,1.446)]+['chassis']:
-    b.ops.object.select_all(action='DESELECT')
+def box(p,size,mat,r=.009,rot=(0,0,0)):
+    from mathutils import Euler
+    matrix=Euler(rot).to_matrix()
+    x,y,z=[a*.5 for a in size]
+    o=loft([[Vector(p)+matrix@Vector((i*x,j*y,k*z)) for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]] for k in [-1,1]],mat,False)
+    if r:
+        mod=o.modifiers.new('Fillet','BEVEL')
+        mod.width=r
+        mod.segments=2
+        o.modifiers.new('Weighted','WEIGHTED_NORMAL')
+
+def join(name):
+    b.ops.object.select_all(action='SELECT')
     for o in b.context.scene.objects:
-        if o.name.startswith(prefix) or (prefix=='chassis' and not o.name.startswith('wheel')):
+        o.select_set(False)
+        if not o.name.startswith('part_'):
             o.select_set(True)
             b.context.view_layer.objects.active=o
+    b.ops.object.convert(target='MESH')
     b.ops.object.join()
-    b.ops.object.transform_apply(location=False,rotation=True,scale=True)
-    b.ops.object.origin_set(type='ORIGIN_GEOMETRY',center='BOUNDS')
-    b.context.object.name=prefix
-b.ops.export_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)),'vela.glb'),export_format='GLB',export_yup=True)
+    b.context.object.name='part_'+name
+    return b.context.object
+
+def interp(y,points):
+    for (l,a),(r,v) in zip(points,points[1:]):
+        if y<=r:
+            return a+(v-a)*(y-l)/(r-l)
+    return points[-1][1]
+
+def wheel(kind):
+    def turn(profile,mat):
+        rows=[[(x,r*cos(i*pi/20),r*sin(i*pi/20)) for i in range(40)] for x,r in profile]
+        loft(rows,mat,True,False)
+    turn([(-.14,.28),(-.143,.344),(-.136,.373),(-.116,.387),(-.1,.39),(.107,.39),(.131,.381),(.141,.353),(.145,.318),(.137,.29)],'rubber')
+    for r in [.319,.35,.358]:
+        turn([(.141,r),(.146,r+.002),(.141,r+.005)],'carbon')
+    turn([(-.13,.3),(.129,.3),(.147,.31),(.155,.307),(.154,.293),(.141,.283),(.03,.284)],'alloy')
+    turn([(.08,.001),(.08,.26),(.09,.263),(.093,.258),(.093,.001)],'carbon')
+    turn([(.094,.001),(.094,.239),(.096,.246),(.096,.088)],'alloy')
+    turn([(.13,.002),(.147,.069),(.157,.071),(.165,.052),(.165,.001)],'black')
+    turn([(.164,.028),(.168,.034),(.162,.038)],'alloy')
+    box((.111,-.197,.01),(.041,.082,.21),'brake',.019)
+    n=[5,10,6,7][kind]
+    for i in range(n):
+        a=i*2*pi/n
+        for j in ([-1,1] if kind!=1 else [1]):
+            rows=[]
+            for rad,depth,w,ang in [(.044,.154,.021,0),(.13,.116,.018,.038*j),(.275,.149,.012,.161*j),(.3,.143,.016,.193*j)]:
+                ang+=a+.18*kind*rad
+                rows.append([(depth+x,rad*cos(ang)-q*sin(ang),rad*sin(ang)+q*cos(ang)) for x,q in [(-.018,-w),(.003,-w),(.009,-w*.6),(.009,w*.6),(.003,w),(-.018,w)]])
+            loft(rows,'alloy' if j>0 or kind==2 else 'carbon',False)
+    for i in range(5):
+        a=i*2*pi/5
+        box((.166,.052*cos(a),.052*sin(a)),(.012,.014,.013),'alloy',0)
+    return join('rim')
+
+def make(kind,name):
+    # Sport coupe, all-wheel drive sportback, mid-engine berlinetta, track estate
+    roof=[1.403,1.433,1.212,1.555][kind]
+    shoulder=[1.003,1.042,.888,1.09][kind]
+    base=[1.397,1.466,1.353,1.49][kind]
+    rear=[-1.48,-1.875,-1.85,-2.16][kind]
+    apex=[-.72,-.886,-.444,-1.665][kind]
+    front=[.96,1.21,1.43,1.25][kind]
+    end=[.2,.26,.36,.295][kind]
+    width=[.994,1.01,1.045,1.025][kind]
+    def w(y):
+        return width-.044+.061*exp(-((abs(y)-base)/.55)**2)-.093*max(0,(abs(y)-1.98)/.34)**2
+    def top(y):
+        return interp(y,[(-2.31,shoulder-.132),(-2.258,shoulder-.042),(-2.07,shoulder),(-1.65,shoulder+.009),(-.43,shoulder-.011),(.82,shoulder-.043),(1.45,shoulder-.07),(2.09,shoulder-.148),(2.246,shoulder-.211),(2.31,shoulder-.315)])
+    def arch(y):
+        d=abs(abs(y)-base)
+        return .149+min(1,max(0,(.465-d)*70))*(.244+sqrt(max(0,.458**2-d*d)))
+    ys=sorted(set([round(i*.05,4) for i in range(-45,46)]+[-2.31,-2.295,-2.278,2.31,2.295,2.278]+[round(s*base+.464*cos(i*pi/26),5) for s in (-1,1) for i in range(27)]))
+    rows=[]
+    for y in ys:
+        h=top(y)
+        a=arch(y)
+        flare=exp(-((abs(y)-base)/.52)**2)
+        crown=max(h-.03+flare*.047,a+.053)
+        x=w(y)
+        side=[(.745,a-.022),(x-.046,a),(x-.009,a+.018),(x-.004,a+.064*(crown-a)),(x-.026,a+.28*(crown-a)),(x-.024,a+.45*(crown-a)),(x-.003,a+.72*(crown-a)),(x+.002,a+.74*(crown-a)),(x-.002,a+.805*(crown-a)),(x-.015,a+.925*(crown-a)),(x-.047,crown-.011),(x-.112,crown),(.742,h+.004),(.63,h+.001),(.61,h-.011),(.48,h-.006),(.26,h+.006)]
+        rows.append([(i,y,z) for i,z in side]+[(-i,y,z) for i,z in reversed(side)])
+    loft(rows,'paint')
+    box((0,0,.247),(1.59,4.39,.254),'black',.036)
+    # Roof, B pillars and glass canopy
+    def canopy(y):
+        t=max(0,min(1,(y-rear)/(apex-rear),(front-y)/(front-end)))
+        t=t*(1.55-.55*t)
+        z=top(y)
+        return z+(roof-z)*t+.018*cos((y+.17)*2),.889-t*.203
+    points=sorted(set([rear,apex,end,front]+[rear+(front-rear)*i/38 for i in range(1,38)]))
+    rows=[]
+    for y in points:
+        h,x=canopy(y)
+        z=top(y)-.032
+        side=[(.878,z),(.863,z+.048),(x+.047,h-.071),(x+.021,h-.028),(x-.012,h-.007),(.52,h+.01),(.29,h+.022)]
+        rows.append([(i,y,v) for i,v in side]+[(-i,y,v) for i,v in reversed(side)])
+    loft(rows,'glass')
+    rows=[]
+    for i in range(13):
+        y=apex+(end-apex)*i/12
+        h,x=canopy(y)
+        side=[(.699,h-.04),(.688,h+.006),(.59,h+.019),(.32,h+.035)]
+        rows.append([(u,y,v) for u,v in side]+[(-u,y,v) for u,v in reversed(side)])
+    loft(rows,'carbon' if kind in (0,2) else 'paint')
+    for s in [-1,1]:
+        strip([(s*canopy(y)[1],y,canopy(y)[0]-.018) for y in points],.033,'paint')
+        strip([(s*.872,y,top(y)+.011) for y in points],.013,'alloy' if kind in (1,3) else 'black')
+        for y in ([-.27,apex] if kind in (1,3) else [-.55]):
+            strip([(s*.861,y,top(y)),(s*.728,y-.12,canopy(y-.12)[0]-.046)],.043,'black')
+        if kind==3:
+            strip([(s*.57,-1.69,roof),(s*.57,-1.46,roof+.073),(s*.57,.1,roof+.078),(s*.57,.29,roof)],.019,'alloy')
+        for center in [-base,base]:
+            strip([(s*(w(y)+.004),y,arch(y)+.01) for y in ys if abs(y-center)<.463],.016,'carbon' if kind==3 else 'paint')
+        box((s*.931,0,.153),(.152,2*base-.62,.112),'carbon',.034)
+        strip([(s*.993,-.985,.175),(s*.997,.55,.158),(s*1.002,.963,.216)],.016,'paint')
+        for y in ([-.85,-.18,.835] if kind in (1,3) else [-.798,.839]):
+            strip([(s*(w(y)-dx),y+off,z) for dx,off,z in [(0,0,top(y)-.058),(-.003,0,.78),(.014,.015,.57),(.014,.026,.31),(0,.048,.19)]],.006,'black')
+        for y in ([-.68,-.053] if kind in (1,3) else [-.652]):
+            box((s*w(y),y,shoulder-.237),(.023,.162,.029),'carbon',.012)
+        strip([(s*.839,.625,shoulder),(s*.979,.558,shoulder+.09)],.028,'black')
+        box((s*1.039,.554,shoulder+.122),(.229,.14,.107),'paint' if kind!=1 else 'alloy',.049)
+        box((s*1.041,.482,shoulder+.124),(.179,.01,.065),'glass',.013)
+        if kind==2:
+            strip([(s*.977,-.663,.309),(s*.984,-.575,.606),(s*.968,-.268,.706)],.069,'black')
+        # Front bumper, radiator and running lights
+        z=top(2.31)
+        box((s*.671,2.282,z+.018),(.424,.099,.136),'black',.05)
+        strip([(s*.474,2.339,z+.021),(s*.535,2.345,z-.021),(s*.821,2.335,z+.012),(s*.874,2.275,z+.056)],.016,'white')
+        for j in range(2): box((s*(.595+.123*j),2.34,z+.031),(.075,.018,.025),'white')
+        box((s*.704,2.295,.36),(.316,.089,.187),'black',.047)
+        if kind==0:
+            box((s*.217,2.305,.477),(.382,.084,.395),'black',.084)
+            for j in range(6):box((s*(.08+j*.054),2.354,.475),(.015,.023,.302),'carbon',0)
+        h=shoulder-.2
+        box((s*.654,-2.303,h),(.49,.064,.15),'black',.04)
+        box((s*.654,-2.337,h),(.461,.019,.128),'tint',.029)
+        if kind==0:
+            strip([(s*.445,-2.354,h+.034),(s*.772,-2.354,h+.034),(s*.834,-2.354,h-.032),(s*.611,-2.354,h-.032)],.018,'led')
+        elif kind==2:
+            for j in range(2):
+                strip([(s*(.546+.205*j+.067*cos(i*pi/12)),-2.354,h+.067*sin(i*pi/12)) for i in range(25)],.014,'led')
+        else:
+            for j in range(7): box((s*(.477+.059*j),-2.353,h),(.035,.019,.075),'led',.003,(0,.39*s,0))
+        strip([(s*.853,-2.339,h+.03),(s*.907,-2.242,h+.031),(s*(w(-2.07)+.002),-2.07,h+.076)],.013,'led')
+        box((s*.793,-2.31,.474),(.225,.052,.045),'tint')
+        strip([(s*.716,-2.315,h-.069),(s*.693,-2.316,.645),(s*.562,-2.315,.449),(s*.495,-2.315,.434),(0,-2.315,.434)],.006,'black')
+        strip([(s*.685,-2.322,.42),(s*.744,-2.323,.413),(s*.901,-2.318,.408)],.014,'carbon')
+        box((s*.71,-2.315,.31),(.508,.131,.218),'black',.052)
+        for j in range(2):
+            x=s*(.615+j*.207)
+            def ring(rad,y):
+                return [(x+rad*cos(i*pi/12),y,.305+rad*sin(i*pi/12)) for i in range(24)]
+            loft([ring(r,y) for r,y in [(.097,-2.337),(.097,-2.399),(.092,-2.408),(.08,-2.408),(.076,-2.401),(.076,-2.378)]],'alloy',True,False)
+            loft([ring(.08,-2.36),ring(.08,-2.391)],'black',False)
+        for j in range(3):box((s*(.093+j*.159),-2.264,.166),(.029,.401,.15),'carbon',.007,(.24,0,0))
+    if kind!=0:
+        box((0,2.294,.418),(1.007,.117,.39 if kind!=2 else .266),'black',.088)
+        for j in range(5):box((0,2.355,.323+j*.044),(.897,.018,.012),'carbon',0)
+    if kind in (1,3):box((0,-2.345,shoulder-.148),(1.696,.022,.025),'led')
+    box((0,2.216,.155),(1.92,.321,.075),'carbon',.034)
+    box((0,-2.25,.244),(1.927,.223,.22),'carbon',.062)
+    box((0,-2.331,.54),(.604,.055,.191),'black',.022)
+    box((0,-2.363,.54),(.549,.019,.149),'alloy',.01)
+    for i in range(3):box(((i-1)*.037,-2.323,shoulder-.212),(.023,.023,.068),'alloy',.006,(0,.3,0))
+    if kind==2:
+        for s in [-1,1]:box((s*.653,-1.994,.989),(.042,.258,.275),'carbon',.018,(-.32,0,0))
+        box((0,-2.08,1.136),(2.12,.284,.054),'carbon',.026,(-.11,0,0))
+        for i in range(6):box((0,-1.73+.124*i,canopy(-1.73+.124*i)[0]+.045),(1.27,.05,.036),'black')
+    elif kind==3: box((0,-1.769,roof+.024),(1.52,.25,.042),'black')
+    else: strip([(x,-2.226+.077*x*x,shoulder-.002+.023*x*x) for x in [-.885,-.77,0,.77,.885]],.031,'carbon')
+    join('body')
+    tire=wheel(kind)
+    for s in [-1,1]:
+        for axle in [-1,1]:
+            o=tire.copy()
+            b.context.collection.objects.link(o)
+            o.name='part_wheel_'+str(s)+('_front' if axle==1 else '_back')
+            o.location=(s*(width-.126),base*axle,.392)
+            o.rotation_euler.z=pi if s==-1 else 0
+    b.data.objects.remove(tire,do_unlink=True)
+    b.ops.export_scene.gltf(filepath=os.path.join(root,name+'.glb'),export_format='GLB',export_yup=True,export_texcoords=False)
+    b.ops.object.select_all(action='SELECT')
+    b.ops.object.delete()
+
+for i,name in enumerate(['r6','s8','vela','avant']):make(i,name)

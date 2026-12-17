@@ -17,27 +17,30 @@
 </div></header>
 <div class="loading">LOADING COAST…</div>
 <main class="menu">
-<div class="tag"><span></span>SPRINT &nbsp; / &nbsp; 01</div>
-<h1>REDLINE<br><em>COAST</em></h1>
-<div class="meta"><svg viewBox="0 0 24 24"><path d="M5 22V3M6 4C12 0 13 8 21 4V14C14 18 12 10 6 14"/></svg>4.2 KM <b></b>5 DRIVERS</div>
+<div class="tag" id="event"></div>
+<h1 id="location"></h1>
+<div class="meta"><svg viewBox="0 0 24 24"><path d="M5 22V3M6 4C12 0 13 8 21 4V14C14 18 12 10 6 14"/></svg><span id="distance"></span><b></b><span id="goal"></span></div>
 <button class="primary" id="start">START RACE <svg viewBox="0 0 32 24"><path d="M2 12H28M19 3L28 12L19 21"/></svg></button>
 </main>
 <footer class="menu">
-<div class="keys"><span><kbd>W</kbd> Accelerate</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>S</kbd> Brake</span><span><kbd>SPACE</kbd> Drift</span><span><kbd>SHIFT</kbd> Nitro</span></div>
-<div class="mobile">TOUCH CONTROLS &nbsp; / &nbsp; AUTO ACCELERATE</div>
-<div class="model"><small>GT &nbsp; / &nbsp; 01</small> VELA GT</div>
+<nav>
+<button id="garage"><svg viewBox="0 0 24 24"><path d="M3 17V11L6 5H18L21 11V17ZM3 11H21M5 17V20M19 17V20M6 14H9M15 14H18"/></svg>GARAGE</button>
+<button id="levels"><svg viewBox="0 0 24 24"><path d="M4 21V3M4 4C12 0 13 9 21 4V15C14 19 11 10 4 15"/></svg>LEVELS</button>
+<button id="settings"><svg viewBox="0 0 24 24"><path d="M3 7H8M12 7H21M3 17H14M18 17H21"/><circle cx="10" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></svg>SETTINGS</button>
+</nav>
+<button class="model" id="currentCar"></button>
 </footer>
 <section id="hud">
-<div class="stats"><div><small>POS</small><strong id="pos">5</strong><em> / 5</em></div><div><small>TIME</small><strong id="time">0:00.00</strong></div></div>
+<div class="stats"><div><small id="posLabel">POS</small><strong id="pos">5</strong><em id="field"> / 5</em></div><div><small>TIME</small><strong id="time">0:00.00</strong></div></div>
 <div class="progress"><div id="bar"></div></div>
-<div class="speed"><div><strong id="speed">000</strong> KM/H</div><div class="tank"><div id="nitro"></div></div><small>NITRO</small></div>
+<div id="objective"></div><div class="speed"><div id="gear"></div><div><strong id="speed">000</strong> KM/H</div><div class="tank"><div id="nitro"></div></div><small>NITRO</small></div>
 <div id="notice"></div>
 <div id="touch">
 <div class="steering">
 <button data-key="left" aria-label="Steer left"><svg viewBox="0 0 32 32"><path d="M21 5L10 16L21 27"/></svg></button>
 <button data-key="right" aria-label="Steer right"><svg viewBox="0 0 32 32"><path d="M11 5L22 16L11 27"/></svg></button>
 </div>
-<div class="pedals">
+<div class="pedals"><button data-key="gas">GAS</button>
 <button data-key="brake">BRAKE</button>
 <button data-key="drift"><svg viewBox="0 0 28 24"><path d="M10 2Q22 8 10 13Q2 16 9 22M18 2Q30 8 18 13Q10 16 17 22"/></svg>DRIFT</button>
 <button data-key="boost" aria-label="Nitro"><svg viewBox="0 0 28 24"><path d="M15 1L6 14H13L11 23L22 9H15Z" fill="currentColor"/></svg>NITRO</button>
@@ -45,6 +48,14 @@
 </section>
 <div id="count"></div>
 <div id="overlay"><div><div class="tag">REDLINE COAST</div><h2 id="title"></h2><p id="summary"></p>
-<button class="primary" id="resume">RESUME</button><button id="restart">RESTART</button><button id="home">MAIN MENU</button></div></div>
+<button class="primary" id="resume">RESUME</button><button id="restart">RESTART</button><button id="tune">SETTINGS</button><button id="home">MAIN MENU</button></div></div>
+
+<section id="drawer" hidden>
+<div class="sheet">
+<div class="heading"><h2 id="panelTitle"></h2><button id="closePanel" aria-label="Close">✕</button></div>
+<div id="content"></div>
+</div>
+</section>
+<div id="editBar" hidden><span>DRAG TO POSITION</span><button id="clearLayout">RESET</button><button id="saveLayout">DONE</button></div>
 <script>/*JS*/</script>
 </body></html>
