@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>DOSNAP • Redline Coast</title>
+<style>/*CSS*/</style>
+</head>
+<body data-mode="loading">
+<canvas id="race"></canvas>
+<div class="vignette"></div><div id="impact"></div>
+<header><div class="brand"><i></i><i></i><i></i>DOSNAP</div>
+<div class="tools">
+<button id="sound" aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="on" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path class="off" d="M16 10L21 15M16 15L21 10"/></svg></button>
+<button id="full" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
+<button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5V19M16 5V19"/></svg></button>
+</div></header>
+<div class="loading">LOADING COAST…</div>
+<main class="menu">
+<div class="tag"><span></span>SPRINT &nbsp; / &nbsp; 01</div>
+<h1>REDLINE<br><em>COAST</em></h1>
+<div class="meta"><svg viewBox="0 0 24 24"><path d="M5 22V3M6 4C12 0 13 8 21 4V14C14 18 12 10 6 14"/></svg>4.2 KM <b></b>5 DRIVERS</div>
+<button class="primary" id="start">START RACE <svg viewBox="0 0 32 24"><path d="M2 12H28M19 3L28 12L19 21"/></svg></button>
+</main>
+<footer class="menu">
+<div class="keys"><span><kbd>W</kbd> Accelerate</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>S</kbd> Brake</span><span><kbd>SPACE</kbd> Drift</span><span><kbd>SHIFT</kbd> Nitro</span></div>
+<div class="mobile">TOUCH CONTROLS &nbsp; / &nbsp; AUTO ACCELERATE</div>
+<div class="model"><small>GT &nbsp; / &nbsp; 01</small> VELA GT</div>
+</footer>
+<section id="hud">
+<div class="stats"><div><small>POS</small><strong id="pos">5</strong><em> / 5</em></div><div><small>TIME</small><strong id="time">0:00.00</strong></div></div>
+<div class="progress"><div id="bar"></div></div>
+<div class="speed"><div><strong id="speed">000</strong> KM/H</div><div class="tank"><div id="nitro"></div></div><small>NITRO</small></div>
+<div id="notice"></div>
+<div id="touch"><div><button data-key="left">❮</button><button data-key="right">❯</button></div><div><button data-key="brake">BRAKE</button><button data-key="drift">DRIFT</button><button data-key="boost">N₂O</button></div></div>
+</section>
+<div id="count"></div>
+<div id="overlay"><div><div class="tag">REDLINE COAST</div><h2 id="title"></h2><p id="summary"></p>
+<button class="primary" id="resume">RESUME</button><button id="restart">RESTART</button><button id="home">MAIN MENU</button></div></div>
+<script>/*JS*/</script>
+</body></html>

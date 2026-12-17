@@ -1,0 +1,165 @@
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import model from '../art/vela.glb'
+import { texture, plane, trackPos } from './world.js'
+import { heading, grade } from './race.js'
+
+const reflections = texture(1024, 512, (c, w, h) => {
+  const g = c.createLinearGradient(0, 0, 0, h)
+  for (const [n, col] of [
+    [0, '#3567c3'],
+    [0.29, '#92b2ff'],
+    [0.42, '#ffe4cd'],
+    [0.465, '#ff9b54'],
+    [0.469, '#3c3451'],
+    [0.56, '#080820'],
+    [0.58, '#a19bd5'],
+    [0.595, '#171323'],
+    [1, '#3f3756'],
+  ])
+    g.addColorStop(n, col)
+  c.fillStyle = g
+  c.fillRect(0, 0, w, h)
+  for (let i = 0; i < 55; i++) {
+    const size = 8 + 35 * Math.sin(i * 41) ** 4
+    c.fillStyle = '#1d1c3c'
+    c.fillRect(i * 20, 247 - size, 14, size)
+    c.fillStyle = '#ffe5cb'
+    c.fillRect(i * 20, 248, 18, 2)
+  }
+  c.fillStyle = 'white'
+  c.fillRect(0, 151, 400, 6)
+  c.fillRect(681, 162, 331, 14)
+})
+reflections.mapping = T.EquirectangularReflectionMapping
+function radial(inner, outer) {
+  return texture(128, 128, (c) => {
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
+    g.addColorStop(0, inner)
+    g.addColorStop(0.37, outer)
+    g.addColorStop(1, 'transparent')
+    c.fillStyle = g
+    c.fillRect(0, 0, 128, 128)
+  })
+}
+const shadow = radial('#03010eff', '#070418ef'),
+  red = radial('#ff2305ef', '#ff001262'),
+  blue = radial('#ccffff', '#05a6ffbd')
+const plate = texture(256, 72, (c) => {
+  c.fillStyle = '#0c0b16'
+  c.fillRect(0, 0, 256, 72)
+  c.fillStyle = '#f7f7ff'
+  c.font = 'italic 900 52px sans-serif'
+  c.textAlign = 'center'
+  c.fillText('DOSNAP', 128, 55)
+})
+const padMap = texture(256, 384, (c, w, h) => {
+  const g = c.createLinearGradient(0, 0, 0, h)
+  g.addColorStop(0, '#00ffff00')
+  g.addColorStop(0.45, '#05e9ffa6')
+  g.addColorStop(1, '#00ffff00')
+  c.fillStyle = g
+  c.fillRect(0, 0, w, h)
+  c.shadowBlur = 26
+  c.shadowColor = '#00ffff'
+  c.lineWidth = 19
+  c.strokeStyle = 'white'
+  for (let i = 0; i < 3; i++) {
+    c.beginPath()
+    c.moveTo(22, 130 + i * 94)
+    c.lineTo(128, 38 + i * 94)
+    c.lineTo(234, 130 + i * 94)
+    c.stroke()
+  }
+})
+export function initPads(scene, pads) {
+  const group = new T.Group()
+  scene.add(group)
+  for (const p of pads) {
+    let tile = plane(padMap, 4.5, 9, group, 0, 0, 0, true)
+    tile.position.copy(trackPos(p.s, p.x, 0.085))
+    tile.rotation.set(grade(p.s) - Math.PI / 2, heading(p.s), 0, 'YXZ')
+    tile.material.blending = T.AdditiveBlending
+  }
+  return group
+}
+export async function cars(scene) {
+  const design = await new GLTFLoader().parseAsync(
+    Uint8Array.from(atob(model.split(',')[1]), (c) => c.charCodeAt(0)).buffer,
+    '',
+  )
+  return [0xff3804, 0x2c80ff, 0xe7ecff, 0xb230fe, 0x1adca6].map((color, id) => {
+    const car = design.scene.clone()
+    const wheels = []
+    for (const obj of car.children)
+      if (obj.name.startsWith('wheel')) wheels.push(obj)
+    car.traverse((o) => {
+      if (!o.isMesh) return
+      const name = o.material.name
+      const [base, shine, reflect] =
+        {
+          paint: [color, 85, 0.22],
+          glass: [0x050620, 175, 0.38],
+          carbon: [0x141320, 72, 0.18],
+          black: [0x06060c, 35, 0.05],
+          rubber: [0x14121d, 11, 0.012],
+          alloy: [0x737380, 80, 0.55],
+        }[name] || []
+      o.material = base
+        ? new T.MeshPhongMaterial({
+            color: base,
+            shininess: shine,
+            specular: reflect > 0.2 ? 0xffe7dc : 0x171626,
+            envMap: reflections,
+            combine: T.MixOperation,
+            reflectivity: reflect,
+          })
+        : new T.MeshBasicMaterial({
+            color: name === 'white' ? 0xffffff : 0xff2841,
+          })
+    })
+    scene.add(car)
+    const ground = plane(shadow, 4.45, 7.85, car, 0, 0.059, 0, true)
+    ground.renderOrder = -2
+    const contact = plane(shadow, 3.65, 6.85, car, 0, 0.09, 0, true)
+    contact.renderOrder = -1
+    contact.material.polygonOffset = true
+    contact.material.polygonOffsetFactor = -1
+    plane(plate, 0.532, 0.15, car, 0, 0.516, 2.33)
+    const lights = [],
+      jets = []
+    for (const sign of [-1, 1]) {
+      let glow = plane(red, 1.45, 0.44, car, sign * 0.69, 0.749, 2.32)
+      glow.material.blending = T.AdditiveBlending
+      lights.push(glow)
+      const spill = plane(red, 0.89, 2.9, car, sign * 0.72, 0.072, 2.61, true)
+      spill.material.blending = T.AdditiveBlending
+      lights.push(spill)
+      for (const x of [0.615, 0.822]) {
+        const flame = plane(blue, 0.37, 2.52, car, sign * x, 0.352, 2.73, true)
+        flame.material.blending = T.AdditiveBlending
+        const core = plane(blue, 0.37, 0.37, car, sign * x, 0.352, 2.4)
+        core.material.blending = T.AdditiveBlending
+        jets.push(flame, core)
+      }
+    }
+    return (state, dt, visible, braking) => {
+      car.visible = visible
+      if (!visible) return
+      const { s, x, v, vx = 0, drift, boost } = state
+      car.position.copy(trackPos(s, x, 0.019))
+      car.rotation.set(
+        grade(s),
+        heading(s) - vx * (drift ? 0.034 : 0.007),
+        -vx * 0.0026,
+        'YXZ',
+      )
+      for (let wheel of wheels) wheel.rotation.x -= (v * dt) / 0.412
+      for (let lamp of lights) lamp.material.opacity = braking ? 1 : 0.53
+      for (let jet of jets) {
+        jet.visible = !!boost
+        jet.scale.y = 0.87 + Math.random() * 0.53
+      }
+    }
+  })
+}
