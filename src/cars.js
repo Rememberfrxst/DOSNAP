@@ -1,3 +1,4 @@
+import { simplified } from './lod.generated.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { gunzipSync } from 'fflate'
@@ -108,6 +109,7 @@ export async function cars(scene) {
         : new T.MeshBasicMaterial({
             color: name === 'white' ? 0xffffff : 0xff2841,
           })
+      o.material.name = name
       if (name === 'paint' || name === 'glass') {
         if (name === 'glass')
           Object.assign(o.material, {
@@ -143,6 +145,8 @@ export async function cars(scene) {
       wheel.clear()
       wheel.add(packed.clone())
     }
+    const middle = reducedCar(frame, wheels, id)
+    scene.add(middle)
     const far = distantCar(color, id, tail)
     if (far) scene.add(far)
     scene.add(car)
@@ -198,19 +202,20 @@ export async function cars(scene) {
     }
     let appliedColor
     return (state, dt, visible, braking, distance = 0, paintColor = color) => {
-      if (far) {
-        far.visible = visible && distance > 26 && !state.stun
-        if (far.visible) {
-          far.position.copy(trackPos(state.s, state.x, 0.02 + state.lift))
-          far.rotation.set(
-            grade(state.s) + state.incline,
-            heading(state.s) - state.yaw,
-            0,
-            'YXZ',
-          )
-          car.visible = false
-          return
-        }
+      const reduced = visible && distance > 17 && !state.stun
+      middle.visible = reduced && distance <= 78
+      far.visible = reduced && !middle.visible
+      if (reduced) {
+        const model = middle.visible ? middle : far
+        model.position.copy(trackPos(state.s, state.x, 0.02 + state.lift))
+        model.rotation.set(
+          grade(state.s) + state.incline,
+          heading(state.s) - state.yaw,
+          0,
+          'YXZ',
+        )
+        car.visible = false
+        return
       }
       car.visible = visible
       if (!visible) return
@@ -362,6 +367,38 @@ function batch(parts, mat) {
     return g
   })
   return new T.Mesh(mergeGeometries(arrays), mat)
+}
+// The original body silhouette, simplified offline, with 12-sided tyres.
+// Bake the colours together so the whole mid-distance car draws once.
+function reducedCar(frame, wheels, id) {
+  const parts = []
+  for (const mesh of frame.getObjectByName('part_body').children) {
+    const key = mesh.material.name
+    const indices = simplified[id][key]
+    const bytes = Uint8Array.from(atob(indices), (ch) => ch.charCodeAt(0))
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', mesh.geometry.attributes.position)
+    g.setAttribute('normal', mesh.geometry.attributes.normal)
+    g.setIndex(new T.BufferAttribute(new Uint16Array(bytes.buffer), 1))
+    parts.push(new T.Mesh(g, mesh.material))
+  }
+  for (const wheel of wheels) {
+    const tire = new T.Mesh(
+      new T.CylinderGeometry(0.388, 0.388, 0.326, 12),
+      new T.MeshBasicMaterial({ color: 0x171622 }),
+    )
+    tire.rotation.z = Math.PI / 2
+    tire.position.copy(wheel.position)
+    parts.push(tire)
+  }
+  return batch(
+    parts,
+    new T.MeshPhongMaterial({
+      vertexColors: true,
+      shininess: 44,
+      specular: 0x282432,
+    }),
+  )
 }
 function distantCar(color, id, tail) {
   const parts = []

@@ -19,6 +19,7 @@ const defaults = {
   mute: false,
   camera: 'Chase',
   map: 'Left',
+  mapDetails: false,
   layout: {},
   records: {},
   keys: {
@@ -126,6 +127,7 @@ export function menu(actions) {
     $('sound').classList.toggle('muted', prefs.mute)
     layout()
     body.dataset.map = prefs.map
+    body.classList.toggle('routeOnly', !prefs.mapDetails)
     body.classList.toggle('tiltMode', prefs.steering === 'Tilt')
     actions.tilt.sync()
   }
@@ -273,6 +275,10 @@ export function menu(actions) {
           ['Left', 'Left'],
           ['Right', 'Right'],
           ['Off', 'Off'],
+        ]) +
+        choice('mapDetails', 'Map details', [
+          [false, 'Route only'],
+          [true, 'Route + rivals'],
         ]) +
         choice('camera', 'Camera', [
           ['Chase', 'Chase'],

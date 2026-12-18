@@ -1,11 +1,15 @@
+import firAtlas from '../art/firs.webp'
+import { roadShadows } from './shade.js'
+import { terrain } from './terrain.js'
+import { daylight } from './daylight.js'
 import { jumpDecks } from './decks.js'
 import { districts } from './districts.js'
 import winterRoad from '../art/asphalt_snow.webp'
 import weatheredRoad from '../art/road_damaged_clean.webp'
 import rockPhoto from '../art/rock_face_03.webp'
 import masonry from '../art/red_bricks_04.webp'
-import roadPhoto from '../art/asphalt_02.jpg'
-import cliffPhoto from '../art/cliff_side.jpg'
+import roadPhoto from '../art/asphalt_02.webp'
+import cliffPhoto from '../art/cliff_side.webp'
 import * as T from 'three'
 import { center, height, heading, slope, finish, bend, stage } from './race.js'
 const { sin, cos, PI } = Math
@@ -81,7 +85,7 @@ uniform sampler2D asphalt;
 uniform vec3 headlights;
 uniform vec3 facing;
 float noise(vec2 p){return texture2D(grain,p/512.).r;}
-vec3 sun=normalize(vec3(.84,.209,-1.));
+uniform vec3 sun;
 uniform vec3 haze;
 uniform float night;
 uniform float rain;
@@ -105,18 +109,21 @@ function shader(code, uniforms) {
   })
 }
 const skyCode = `
+uniform sampler2D panorama;
+uniform float offset;
 void main(){
  vec3 d=normalize(pos-cameraPosition);
  float h=max(d.y,0.);
+ // Sphere UVs avoid atan/asin and procedural cloud sampling per pixel.
+ vec2 uv=vec2(.75-vUv.x+offset,max(.002,2.*vUv.y-1.));
+ vec3 c=texture2D(panorama,uv).rgb;
  float r=length(d-sun);
- vec3 c=mix(horizon,zenith,smoothstep(.02,.52,h));
- vec2 uv=d.xz/(h+.04)*vec2(6.,18.)+vec2(time*.065,0.);
- float n=noise(uv)*.45+noise(uv*2.27)*.28+noise(uv*5.1)*.16+noise(uv*13.)*.09;
- c=mix(c,mix(vec3(1.,.875,.83),vec3(1.),noon),smoothstep(.41,.69,n)*smoothstep(.05,.26,h)*.59*(1.-night));
- c+=vec3(1.,.58,.245)*.114/(r+.067)*(1.-night)*(1.-rain)*(1.-.66*noon);
- c=mix(c,vec3(1.,1.,.89),(1.-smoothstep(.048,.050,r))*(1.-rain));
- if(night>.5)c+=step(.996,noise(floor(d.xy*900.)+.5))*smoothstep(.13,.5,h);
- c=mix(c,haze,1.-smoothstep(0.,.104,h));
+ float direct=1.-max(night,rain);
+ vec3 glow=mix(vec3(1.,.63,.25),vec3(.83,.91,1.),noon);
+ c*=1.-.11*direct;
+ c+=direct*glow*(.105*exp(-4.*r)+.19*exp(-26.*r));
+ c=mix(c, vec3(1.,1.,.94),direct*(1.-smoothstep(.018,.021,r)));
+ c=mix(haze,c,smoothstep(.0,.068,h));
  gl_FragColor=vec4(c,1.);
 }`
 const seaCode = `
@@ -124,12 +131,13 @@ void main(){
  vec3 d=normalize(pos-cameraPosition);
  vec2 p=pos.xz*vec2(.68,4.);
  float a=noise(p+time*.55)*.66+noise(p*2.4-time*.72)*.34;
- float r=abs(d.x-sun.x);
+ float r=length(normalize(d.xz)-normalize(sun.xz));
  vec3 c=mix(vec3(.07,.27,.40),vec3(.69,.55,.62),smoothstep(-.45,.0,d.y));
- c+=.22*(a-.42)+vec3(1.,.62,.35)*pow(a,3.)*.55/(r+.035);
+ c+=.155*(a-.42)+vec3(1.,.68,.38)*pow(a,4.)*.34/(r+.046)*(1.-max(rain,night));
  gl_FragColor=vec4(mix(c*(1.-night*.73),haze,smoothstep(130.,800.,distance(pos,cameraPosition))),1.);
 }`
 const roadCode = `
+uniform sampler2D projected;
 void main(){
  vec3 d=normalize(pos-cameraPosition);
  float dist=distance(pos,cameraPosition);
@@ -150,12 +158,6 @@ void main(){
  c=mix(c,vec3(.77,.84,.96)*(.58+.45*overlay.r),snow*clamp(smoothstep(.38,.89,wet+overlay.r*.28)+shoulder*.65,0.,1.));
  c=mix(c,vec3(.61,.48,.3),country*shoulder*wet*.44);
  if(urban>.5){
-    float block=mod(s+uv.x*.61,80.);
-    float shadow=smoothstep(1.,4.,block)*(1.-smoothstep(54.,59.,block));
-    c*=1.-.32*shadow*(1.-night);
-    // Soft shafts of sunlight between buildings, cooler shadows along the kerb.
-    float bay=smoothstep(.53,.92,cos(.31416*(s+uv.x*.32)));
-    c+=vec3(.138,.108,.068)*bay*(.24+.76*shoulder)*(1.-night)*(1.-rain);
     float broken=wet*.19+fine*.065;
     float reflected=pow(.5+.5*cos(uv.x*2.3+.32+broken),4.);
     float glazing=.5+.5*cos(s*2.9+broken*8.);
@@ -167,9 +169,8 @@ void main(){
  float crack=abs(mod(x+.16*noise(uv*.61)+.052*fine,4.3)-2.15);
  c*=1.-.27*(1.-smoothstep(.008,.03,crack))*(1.-smoothstep(2.,37.,dist));
  c*=1.-.22*(1.-smoothstep(0.,.052,abs(mod(s,31.)-15.5)));
- float shade=abs(mod(s-uv.x*.89+9.6,32.)-16.);
- c*=1.-.23*(1.-smoothstep(.06,.22,shade))*smoothstep(2.,9.,x)*(1.-rain);
- float light=pow(max(0.,dot(d.xz,sun.xz)),23.);
+
+ float light=pow(max(0.,dot(d.xz,normalize(sun.xz))),28.);
  c+=vec3(1.,.53,.27)*(light*.55+.055)*smoothstep(.23,.88,wet+fine*.16)*(1.-night)*(1.-rain)*(1.-.67*noon);
  c+=horizon*(.24+.29*rain)*pow(1.-abs(d.y),11.);
  c*=1.-night*.54;
@@ -221,6 +222,15 @@ void main(){
  c+=roof*vec3(.082,.43,.62)*(.2+.8*pow(.5+.5*cos(section*.3927),3.))*wet;
  c+=roof*beam*(1.-smoothstep(6.,37.,ahead))*smoothstep(1.8,4.,ahead)*.34;
 
+ // Baked directional shadows darken markings as well as the tarmac.
+ if(night+rain<.5){
+    float tile=(s+160.)/1024.;
+    float coord=floor(tile)*64.+uv.x*2.+32.5;
+    vec2 address=vec2(coord/float(textureSize(projected,0).x),fract(tile)+.5/2048.);
+    float mask=texture2D(projected,address).r;
+    vec3 lit=mix(vec3(1.29,1.11,.98),vec3(1.25,1.19,1.12),noon);
+    c*=mix(mix(lit,vec3(.78,.82,.93),snow*.48),vec3(.64,.72,.87),max(mask,roof));
+ }
  c*=1.-.49*smoothstep(9.25,10.65,x);
  gl_FragColor=vec4(mix(c,haze,smoothstep(65.,420.,dist)),1.);
 }`
@@ -254,7 +264,15 @@ export function world(scene) {
   })
   grain.colorSpace = T.NoColorSpace
   grain.wrapS = grain.wrapT = T.RepeatWrapping
+  const light = daylight(stage)
+  const shadows = roadShadows(stage, light.direction)
+  const panorama = textureLoader.load(light.url)
+  panorama.wrapS = T.RepeatWrapping
   const uniforms = {
+    sun: { value: light.direction },
+    projected: { value: shadows.map },
+    panorama: { value: panorama },
+    offset: { value: light.offset },
     asphalt: { value: asphalt },
     headlights: { value: new T.Vector3() },
     facing: { value: new T.Vector3() },
@@ -283,6 +301,7 @@ export function world(scene) {
   )
   sea.rotation.x = -PI / 2
   // Let opaque geometry populate the depth buffer before shading the horizon.
+  sky.material.side = T.BackSide
   sky.renderOrder = 2
   sea.renderOrder = 1
   scene.add(sky, sea)
@@ -366,55 +385,29 @@ export function world(scene) {
       }
   })
   const towers = new T.MeshBasicMaterial({ map: windowMap })
+  towers.onBeforeCompile = (shader) => {
+    shader.uniforms.sun = uniforms.sun
+    shader.uniforms.night = uniforms.night
+    shader.vertexShader =
+      'uniform vec3 sun; uniform float night;\n' +
+      shader.vertexShader.replace(
+        '#include <color_vertex>',
+        `
+      #include <color_vertex>
+      vec3 axis=normalize(mat3(instanceMatrix)*normal);
+      float sunlit=max(0.,dot(axis,sun));
+      float skyAmount=smoothstep(.02,.97,uv.y);
+      vColor.rgb*=mix(vec3(.52,.63,.81)+vec3(.35,.38,.44)*skyAmount+sunlit*vec3(.69,.47,.29),vec3(.88,.92,1.0),night);
+      `,
+      )
+  }
   // Cutout branches on two intersecting planes preserve the tree silhouette at speed.
-  const needles = woods
-    ? texture(384, 768, (c) => {
-        c.fillStyle = '#47392a'
-        c.fillRect(185, 100, 14, 668)
-        c.lineCap = 'round'
-        for (let i = 0; i < 240; i++) {
-          const r = i / 240,
-            y = 635 - 618 * r,
-            w = (1 - r) * 134 + 6
-          const reach = (i % 2 ? 1 : -1) * w * (0.35 + rand() * 0.81)
-          const lift = rand() * 34 - 22
-          const shade = rand()
-          c.strokeStyle =
-            shade > 0.7 ? '#3d5b48' : shade > 0.3 ? '#1f4535' : '#153131'
-          c.lineWidth = 8
-          c.beginPath()
-          c.moveTo(192, y)
-          c.quadraticCurveTo(
-            192 + reach * 0.5,
-            y + 36,
-            192 + reach,
-            y + lift + 35,
-          )
-          c.stroke()
-          for (let j = 0; j < 21; j++) {
-            const a = j / 21,
-              x = 192 + reach * a,
-              v = y + 72 * a * (1 - a) + (lift + 35) * a * a
-            c.strokeStyle =
-              snow && j % 3 !== 0
-                ? shade > 0.4
-                  ? '#eefaff'
-                  : '#a9bccf'
-                : shade > 0.52
-                  ? '#396347'
-                  : '#243b30'
-            c.lineWidth = 2 + rand() * 6
-            c.beginPath()
-            c.moveTo(x, v)
-            c.lineTo(
-              x + Math.sign(reach) * (rand() * 16 + 7),
-              v - 10 + rand() * 28,
-            )
-            c.stroke()
-          }
-        }
-      })
-    : null
+  const needles = woods ? textureLoader.load(firAtlas) : null
+  if (needles) {
+    needles.colorSpace = T.SRGBColorSpace
+    needles.repeat.set(0.5, 0.5)
+    needles.offset.y = snow ? 0 : 0.5
+  }
   const fir = new T.MeshBasicMaterial({
       map: needles,
       alphaTest: 0.39,
@@ -424,8 +417,17 @@ export function world(scene) {
       map: mountain ? granite : cliffDiffuse,
       flatShading: true,
     })
+  fir.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <uv_vertex>',
+      `
+      #include <uv_vertex>
+      vMapUv.x+=.5*step(.5,fract(instanceMatrix[3].z*.356));
+    `,
+    )
+  }
   const foliage = new T.PlaneGeometry(),
-    boulder = new T.DodecahedronGeometry(1, 1)
+    boulder = new T.DodecahedronGeometry(1, 0)
   // Snow settles on upward-facing rock and on exposed upper ridges.
   function snowCover(material) {
     if (!snow) return material
@@ -464,8 +466,25 @@ export function world(scene) {
     luminous,
     towers,
     bricks,
+    light,
+    cast: shadows.cast,
     rand,
   })
+  const shared = (scene.userData.trackResources = new Set([
+    panorama,
+    grain,
+    shadows.map,
+  ]))
+  const hills = city
+    ? null
+    : terrain(
+        scene,
+        stage,
+        light,
+        mountain || woods ? granite : cliffDiffuse,
+        trackPos,
+        uniforms.haze.value,
+      )
   const decks = jumpDecks(scene, stage, trackPos, texture)
   const rotors = new Set()
   const flagTex = texture(128, 512, (c, w, h) => {
@@ -488,8 +507,7 @@ export function world(scene) {
   })
   const flagMat = new T.MeshBasicMaterial({ map: flagTex, side: T.DoubleSide })
   const chunks = new Map()
-  const shared = new Set()
-  scene.userData.trackResources = shared
+
   const batches = new Map(),
     matrix = new T.Matrix4(),
     rot = new T.Quaternion(),
@@ -511,6 +529,7 @@ export function world(scene) {
     const group = new T.Group()
     scene.add(group)
     chunks.set(start, group)
+    shadows.begin(start)
     // Reuse packed transform buffers across road sections. No Matrix4, Color
     // or Quaternion allocations per beam, window, post or balcony.
     for (const batch of batches.values()) batch.count = batch.small.count = 0
@@ -597,6 +616,7 @@ export function world(scene) {
           )
         }
         if (s % (land === 'village' ? 96 : 32) === 0) {
+          shadows.cast(s, side * 10.8, 8, 0.14, 0.7)
           beam(edge(0, 0), edge(0, 8), 0.14, 0x24243a)
           beam(edge(0, 8), trackPos(s, side * 8, 8.58), 0.135, 0x24243a)
           beam(
@@ -719,6 +739,7 @@ export function world(scene) {
     if (bridge) {
       const s = start + 78
       for (let side of [-1, 1]) {
+        shadows.cast(s, side * 12, 39, 1.06, 0.93)
         const top = trackPos(s, side * 8.5, 40)
         beam(trackPos(s, side * 13, -23), top, 1.64, 0x954151, structure, 2.15)
         beam(
@@ -751,52 +772,29 @@ export function world(scene) {
       for (const side of [-1, 1]) {
         for (let k = 0; k < 16; k++) {
           const s = start + k * 10
-          const color = snow ? 0xe2edff : desert ? 0xac5b36 : 0x3b5631
-          add(
-            structure,
-            trackPos(s, side * 42, -14.5),
-            [61, 28, 17],
-            color,
-            heading(s),
-          )
-          const size = 5 + rand() * 11
-          add(
-            stone,
-            trackPos(s, side * (22 + rand() * 23), -1),
-            [size * 0.68, size * (desert ? 1.62 : 0.85), size],
-            desert ? 0xff9063 : snow ? 0xe8f8ff : 0xa49b94,
-            rand() * 3,
-            boulder,
-          )
-          if (snow) {
+          if (desert)
             add(
               structure,
-              trackPos(s, side * 13, 0.1),
-              [4, 1.05, 12],
-              0xe7f4ff,
+              trackPos(s, side * 42, -14.5),
+              [61, 28, 17],
+              0xac5b36,
               heading(s),
             )
-          }
-          if (mountain && k % 2 === 0) {
-            const ridge = trackPos(s, side * (46 + rand() * 24), 10)
-            const h = 30 + rand() * 40
+          // Small pieces of talus at the bottom of a continuous rock face.
+          if (desert || k % 2 === 0) {
+            const size = desert ? 5 + rand() * 11 : 1.55 + rand() * 5.6
             add(
               stone,
-              ridge,
-              [22, h, 22],
-              snow ? 0xcddcf4 : 0xbba7a0,
+              trackPos(
+                s,
+                side * (desert ? 22 + rand() * 23 : 17 + rand() * 5),
+                -0.46,
+              ),
+              [size * 0.69, size * (desert ? 1.62 : 0.77), size * 0.95],
+              desert ? 0xff9063 : snow ? 0xe8f8ff : 0x8b837b,
               rand() * 3,
               boulder,
             )
-            if (snow)
-              add(
-                stone,
-                ridge.clone().add(new T.Vector3(0, h * 0.75, 0)),
-                [16, h * 0.38, 16],
-                0xffffff,
-                rand() * 2,
-                boulder,
-              )
           }
           if (desert && k % 4 === 0) {
             const h = 22 + rand() * 39
@@ -811,20 +809,19 @@ export function world(scene) {
               )
           }
           if (woods)
-            for (let j = 0; j < 3; j++) {
-              const h = 5 + rand() * 16
-              const base = trackPos(
-                s + rand() * 10,
-                side * (14 + rand() * 37),
-                -1,
-              )
+            for (let j = 0; j < 2; j++) {
+              const h = 4.3 + rand() * 11
+              const at = s + rand() * 10
+              const x = side * (13.7 + rand() * 11)
+              shadows.cast(at, x, h, h * 0.16, 0.83, true)
+              const base = trackPos(at, x, -1)
               const angle = rand() * 3
               for (let n = 0; n < 2; n++)
                 add(
                   fir,
                   base.clone().add(new T.Vector3(0, h * 0.48, 0)),
-                  [h * 0.52, h, 1],
-                  j === 1 ? 0xccccee : 0xffffff,
+                  [h * (0.42 + 0.14 * rand()), h, 1],
+                  j === 1 ? 0xbfc5ce : 0xffffff,
                   angle + PI * 0.5 * n,
                   foliage,
                 )
@@ -838,7 +835,9 @@ export function world(scene) {
         const s = start + rand() * 160,
           side = rand() > 0.6 ? 1 : -1,
           H = 10 + rand() * 13
-        const base = trackPos(s, side * (15 + rand() * 8), -1)
+        const x = side * (15 + rand() * 8)
+        shadows.cast(s, x, H, H * 0.13, 0.83, true)
+        const base = trackPos(s, x, -1)
         // Anchor each palm in a raised embankment that reaches below sea level.
         add(
           structure,
@@ -884,58 +883,7 @@ export function world(scene) {
             0x201d36,
           )
       }
-    // Outlying islands have continuous profiles across chunk boundaries.
-    if (!city)
-      for (let side of [-1, 1])
-        for (let layer of [0, 1]) {
-          const verts = [],
-            edgeUV = [],
-            faces = []
-          for (let i = 0; i <= 40; i++) {
-            const s = start + i * 4,
-              u = s * 0.013 + side * 12 + layer * 45
-            const h =
-              (mountain ? 112 : woods ? 74 : 24) +
-              (mountain ? 52 * sin(u * 0.72) + 14 * sin(u * 3.9) : 0) +
-              layer * 31 +
-              14 * sin(u) +
-              9 * sin(3 * u) +
-              6 * sin(6 * u) +
-              3 * sin(11 * u) +
-              1.8 * sin(36 * u)
-            const x = side * (211 + layer * 124 + 51 * sin(u * 0.43))
-            verts.push(x, h, -s, x - side * (24 + 11 * sin(u * 5)), -5, -s)
-            edgeUV.push(s / 87, 0.04, s / 87, 1.12)
-            let k = i * 2
-            if (i < 40) faces.push(k, k + 1, k + 2, k + 1, k + 3, k + 2)
-          }
-          const cliff = new T.BufferGeometry()
-          cliff.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
-          cliff.setAttribute('uv', new T.Float32BufferAttribute(edgeUV, 2))
-          cliff.setIndex(faces)
-          cliff.computeVertexNormals()
-          group.add(
-            new T.Mesh(
-              cliff,
-              snowCover(
-                new T.MeshLambertMaterial({
-                  map: mountain ? granite : cliffDiffuse,
-                  color: snow
-                    ? 0xffffff
-                    : woods
-                      ? 0x8a9d84
-                      : desert
-                        ? 0xdc8468
-                        : layer
-                          ? 0xab7f93
-                          : 0x815781,
-                  side: T.DoubleSide,
-                  flatShading: true,
-                }),
-              ),
-            ),
-          )
-        }
+    hills?.slopes(start, group)
     for (const [mat, { geo, matrices, colors, count, small }] of batches) {
       const total = count + small.count
       if (!total) continue
@@ -976,7 +924,8 @@ export function world(scene) {
         if (o.isInstancedMesh) o.dispose()
         if (o.isMesh && !o.isInstancedMesh && o.geometry !== cube) {
           o.geometry.dispose()
-          if (o.material !== roadMat) o.material.dispose()
+          if (o.material !== roadMat && o.material !== hills?.material)
+            o.material.dispose()
         }
       })
       group.removeFromParent()
@@ -1005,6 +954,7 @@ export function world(scene) {
     tower.rotation.y = rand() * 0.65
     tower.updateMatrix()
     district.setMatrixAt(i, tower.matrix)
+    district.setColorAt(i, tint.setHex(i % 3 ? 0xffffff : 0xdfeaff))
   }
   if (city || land === 'palm') scene.add(district)
   const banner = texture(1024, 128, (c) => {
@@ -1126,6 +1076,7 @@ export function world(scene) {
     for (const g of gates) g.gate.visible = g.s > s - 15 && g.s < s + distance
     end.visible = s > finish - distance
     sky.position.copy(cam.position)
+    hills?.move(cam)
     sea.position.z = -s
     uniforms.time.value = time
   }

@@ -1,4 +1,4 @@
-# DOSNAP · Redline Coast 6.0
+# DOSNAP · Redline Coast 7.0
 
 An offline arcade racer with seven original Blender cars, four rivals in each of 50 events across ten regions, touch and tilt steering, a live route map, 567 launch ramps, rival takedowns and collectible energy bottles.
 
@@ -8,18 +8,18 @@ An offline arcade racer with seven original Blender cars, four rivals in each of
 
 ## Start racing
 
-**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 5. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
+**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 6. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
 
 **Browser** users can open the downloaded HTML in a modern browser with WebGL 2, WebAssembly and hardware acceleration. If local HTML is restricted, run `python3 -m http.server 3000` in the project folder and visit `http://localhost:3000`.
 
-**Upgrading from 5.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. If you upgrade from 4.0, the old 24° full-lock setting moves to 15°. Other saved angles stay unchanged. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
+**Upgrading from 5.0 or 6.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. If you upgrade from 4.0, the old 24° full-lock setting moves to 15°. Other saved angles stay unchanged. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
 
 ### Map and jumps
 
-Tap the map during a race to switch between **Live** and **Full Route**. The keyboard shortcut is **M** unless assigned to another control. Under **Settings → Driving → Route map** select **Left**, **Right** or **Off**.
+The default **Route only** view shows a single line over the road. White is the route ahead. Cyan is the stretch behind you. Tap the line to switch between the nearby bends and the full course. On a keyboard use **M** unless you assigned it to another control.
 
-- The cyan arrow marks your car. Gold dots mark rivals and red dots mark spinning rivals. The counters include all four opponents. In Live mode distant cars stay at the edges until they get closer.
-- Pink marks identify ramps. A checkered flag marks the finish. Follow the distance and direction cue to line up with a ramp, or drive around it.
+- **Settings → Driving → Route map** moves the map to the left or right, or turns it off.
+- **Settings → Driving → Map details → Route + rivals** restores the optional counters, rival markers, pink ramps and finish flag. The cyan arrow marks your car, gold dots mark rivals and red dots mark spinning rivals. Distant rivals stay at the edges until they get closer.
 
 ![Ramp approach with live route map](art/ramp.png)
 
@@ -91,7 +91,11 @@ The ten regions include the bridges of Redline Coast, Granite Pass, Neon Harbour
 
 [Port Haven shops](art/town.png) · [Cedar Vale houses](art/village.png) · [Neon Harbour after dark](art/night.png)
 
-Porches, tiled roofs and garden paths line Cedar Vale. Port Haven has storefronts and projecting balconies. Taller blocks use different window treatments in daylight and after dark. These are original game environments built with procedural geometry and photo-based materials.
+Gabled homes, chimneys, porches and hedges line Cedar Vale. Port Haven alternates shopfronts, striped awnings and recessed courtyards. High-rise windows catch the sky at shallow viewing angles. The mountain courses have continuous rock cuts, fir trees and slopes that collect snow according to elevation and exposure. Five photographic skies set the light direction for the scenery, road and water. Everything ships in the offline build.
+
+![Glacier Peak](art/glacier.png)
+
+[Alpine sunset](art/alpine.png) · [Bay Bridge sunlight](art/coast.png)
 
 Each region has five routes. All 50 are selectable. Bay Bridge starts at 2.60 km. Each event adds 150 m, reaching 9.95 km on Empire Mile. The distance display accounts for curves and hills and counts down in metres over the last kilometre. Pass the gates at 25%, 50% and 75% to see split times. Clearing a goal earns a star. Earn another by avoiding wrecks and a third by reaching the bottle quota shown beside the star on the event card. The level list remembers clears, stars and personal times. A clear lets you continue to the next event.
 
@@ -118,15 +122,30 @@ The graphics button cycles mobile profiles. Resolution can drop dynamically to r
 | Eco | 30 fps | 0.49 MP |
 | HD | 60 fps | 1.85 MP |
 
+## Rendering on mobile
+
+The nearest cars use the original meshes. Rivals at 17 to 78 m use the same body shapes with simplified triangles and one draw call per car. More distant rivals use silhouettes. Sun shadows from roadside objects are projected onto the road when each section first loads. Night and rain skip that work.
+
+The same ten camera positions in Chromium at 820 × 400 with four rivals produced the following totals, one frame per region. The figures measure renderer work and texture counts. Frame rate and heat on physical phones can vary.
+
+| Metric | 6.0 | 7.0 |
+| --- | ---: | ---: |
+| Draw calls across ten frames | 1,183 | 872 |
+| Triangles across ten frames | 1,180,046 | 764,768 |
+| Peak textures in a frame | 23 | 25 |
+| Android APK | 5.83 MiB | 5.56 MiB |
+
 ## Development
 
 Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run build` to produce the portable HTML. The Android WebView and desktop browser use the same assets and WebAssembly module. Rendering, menus, sound and input are implemented in JavaScript. The game draws cars with batched wheels and simplified distant models. Reusable particles, three pooled bottle models and instanced scenery limit per-frame work. The renderer streams 160 m road sections near the player and discards old ones. Physics substeps run inside WebAssembly. A cursor tracks the next bottle so the simulation can skip all previously passed items. Nearby buildings share a single façade atlas per district. Reusable transform buffers reduce allocations as the road streams in. Distant batches skip small decorative objects.
 
 - `npm run physics` uses Zig 0.13.0 as a cross-compiler. Set `ZIG` to the executable path if needed. It compiles the C11 vehicle contact solver and C++17 driving simulation to WebAssembly, then regenerates `src/drive.generated.js`. The checked-in file lets normal builds run without Zig. Physics substeps are at most 1/120 second. Each race owns a fixed block of WebAssembly memory shared with JS through typed views.
-- `npm run model` regenerates all seven GLBs with Blender 4.3.2 on PATH. Rebuild the HTML after asset or physics changes.
+- `npm run model` regenerates all seven GLBs with Blender 4.3.2 on PATH and bakes the compact body indices with meshoptimizer. Run `node art/lod.mjs` after changing an individual model. Rebuild the HTML after asset or physics changes.
 - `npm test` checks the models, driving dynamics, collisions, all 350 car and event combinations using a test-only controller, and Chromium rendering. Run `node tests/championship.mjs --tilt` to exercise the analogue steering physics across the same combinations. Set `CHROME` if the executable differs from `/usr/bin/chromium`.
 - `npm run tilt-test` uses simulated inputs to test landscape and portrait direction, calibration, saved controls, permission-independent fallback and sensor subscription changes. Test on a physical phone to measure real motion response.
 - `node tests/response.mjs /path/to/v4` compares simulated full tilt from sensor input to half the target turn rate. It runs all seven cars on dry, wet and snowy roads. At 60 Hz, the slowest run in Direct mode took one tick (16.7 ms), compared with 13 ticks (216.7 ms) in 4.0. These are simulation times. They exclude the physical sensor, OS scheduling, rendering and display latency.
+- `npm run scenery-test` checks road shadows in all levels and renders all ten regions at the camera positions in `tests/scenery.cjs`. Screenshots and `scenery.json` in `test-output/` record each view, draw calls, triangles and active textures.
+- `node art/sky.mjs /path/to/domes` bakes the five upper hemispheres from the 2K RGBE downloads named by asset ID with the .hdr extension. `node art/ridges.mjs` computes the distant mountain normal and depth map. Both use ImageMagick 7. `node art/firs.cjs` rebuilds the two seasonal tree variants with @napi-rs/canvas 0.1.100. The original asphalt and cliff JPEGs are compressed to WebP at quality 89 and 88 for the runtime.
 - `npm run stream-test` checks road coverage across five routes up to level 50, restarts, distance-based detail reduction, the seven-section cache limit and a rendered nitro takedown.
 - `npm run district-test` checks WebGL rendering in four settings and migration from 4.0, including personal times, steering angles and stars.
 - The prebuilt street textures ship in `art/`. To regenerate them, install `@napi-rs/canvas@0.1.100` separately and run `node art/streets.cjs /path/to/photos` from the project root. The script lists the input files.
@@ -138,6 +157,8 @@ Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run bui
 - `android/build.sh` builds and verifies `dist/Redline-Coast.apk`. Set `ANDROID_HOME` with SDK platform 35 and build tools 35.0.0 installed. Use JDK 17 or 21 and zip/unzip. Set `ECJ` to the Eclipse compiler JAR to use it instead of javac. The script creates an ignored local test key in `dist/`. Keep it private. Updating an installed APK requires the same signing key.
 
 ## Asset credits
+
+Sky panoramas from Poly Haven are [CC0](https://polyhaven.com/license). The game uses [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), [Evening Road 01 Pure Sky](https://polyhaven.com/a/evening_road_01_puresky), [Kloppenheim 06 Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky), [Kloofendal Overcast Pure Sky](https://polyhaven.com/a/kloofendal_overcast_puresky) and [Qwantani Night Pure Sky](https://polyhaven.com/a/qwantani_night_puresky).
 
 Surface photos from Poly Haven are [CC0](https://polyhaven.com/license). The game uses [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Cliff Side](https://polyhaven.com/a/cliff_side), [Road Damaged Clean](https://polyhaven.com/a/road_damaged_clean), [Asphalt Snow](https://polyhaven.com/a/asphalt_snow), [Rock Face 03](https://polyhaven.com/a/rock_face_03) and [Red Bricks 04](https://polyhaven.com/a/red_bricks_04).
 

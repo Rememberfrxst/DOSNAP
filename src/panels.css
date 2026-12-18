@@ -1230,3 +1230,30 @@ nav svg {
     top: calc(var(--edge, 5vh) + 110px);
   }
 }
+
+.routeOnly #routeMap,
+.routeOnly #routeMap[aria-pressed='true'] {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.routeOnly #routeMap canvas {
+  height: clamp(92px, 29vh, 204px);
+}
+.routeOnly .opponents,
+.routeOnly .mapLabel {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .routeOnly[data-map='Right'] #routeMap canvas,
+  .routeOnly.swap[data-map='Left'] #routeMap canvas {
+    height: 26vh;
+  }
+}
+@media (orientation: portrait) {
+  .routeOnly #routeMap canvas {
+    height: min(19vh, 164px);
+  }
+}

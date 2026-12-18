@@ -51,6 +51,54 @@ export function navigation(race, full) {
     behind: race.bots.length - ahead,
   }
 }
+// The default view needs just one stroke. The boundary between the two
+// colours is the current position. Reuse the full route when it is open.
+function routePainter(c) {
+  const points = new Float32Array(161)
+  let cached, path
+  return (race, full) => {
+    const { stage, s } = race
+    const start = full ? 0 : Math.max(0, s - 108)
+    const end = full ? stage.length : Math.min(stage.length, s + 370)
+    const steps = full ? 160 : 56
+    const y = (v) =>
+      full
+        ? 138 - (v / stage.length) * 130
+        : 103 - (v - s) * (v < s ? 35 / 108 : 95 / 370)
+    if (!full || cached !== stage) {
+      let low = Infinity,
+        high = -Infinity
+      for (let i = 0; i <= steps; i++) {
+        const x = stage.center(start + ((end - start) * i) / steps)
+        low = Math.min(low, x)
+        high = Math.max(high, x)
+        points[i] = x
+      }
+      const scale = Math.min(1.15, 94 / Math.max(1, high - low))
+      const offset = 70 - (low + high) * 0.5 * scale
+      path = new Path2D()
+      for (let i = 0; i <= steps; i++)
+        path.lineTo(
+          offset + points[i] * scale,
+          y(start + ((end - start) * i) / steps),
+        )
+      cached = full ? stage : null
+    }
+    const travelled = y(s) / 146
+    const tint = c.createLinearGradient(0, 0, 0, 146)
+    tint.addColorStop(0, '#f5fbff')
+    tint.addColorStop(travelled, '#ffffff')
+    tint.addColorStop(travelled, '#44efff')
+    tint.addColorStop(1, '#1cc5ff')
+    c.clearRect(0, 0, 140, 146)
+    c.lineWidth = full ? 8 : 11
+    c.strokeStyle = '#041129ad'
+    c.stroke(path)
+    c.lineWidth = full ? 4.6 : 6.8
+    c.strokeStyle = tint
+    c.stroke(path)
+  }
+}
 export function createMap(prefs) {
   const el = document.getElementById('routeMap')
   const canvas = el.querySelector('canvas'),
@@ -58,12 +106,15 @@ export function createMap(prefs) {
   const front = document.getElementById('ahead'),
     back = document.getElementById('behind')
   const label = document.getElementById('mapMode')
+  const drawRoute = routePainter(c)
+  let lastDistance, details
   let all = false,
     last = -1000,
     previous
   const toggle = () => {
     all = !all
     last = -1000
+    lastDistance = undefined
     el.setAttribute('aria-pressed', String(all))
     label.textContent = all ? 'FULL ROUTE' : 'LIVE'
   }
@@ -93,9 +144,15 @@ export function createMap(prefs) {
   c.lineJoin = c.lineCap = 'round'
   return (race, now) => {
     if (prefs.map === 'Off') return
-    if (previous === race && now - last < 66) return
+    if (previous === race && details === prefs.mapDetails) {
+      if (!details && lastDistance === race.s) return
+      if (now - last < 66) return
+    }
+    details = prefs.mapDetails
+    lastDistance = race.s
     previous = race
     last = now
+    if (!details) return drawRoute(race, all)
     const nav = navigation(race, all)
     if (front.textContent !== String(nav.ahead)) front.textContent = nav.ahead
     if (back.textContent !== String(nav.behind)) back.textContent = nav.behind

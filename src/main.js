@@ -1,3 +1,4 @@
+import { daylight } from './daylight.js'
 import { finishPose, finishCamera, confetti, duration } from './finish.js'
 import { createMap } from './route-map.js'
 import { createTilt } from './tilt.js'
@@ -303,13 +304,7 @@ async function init() {
     scene.add(track)
     scenery = world(track)
     scene.fog = track.fog
-    const dark = stage.sky === 'night',
-      overcast = stage.sky === 'rain'
-    sun.intensity = dark ? 0.45 : overcast ? 0.85 : 2.15
-    sun.color.set(dark ? 0x819eff : overcast ? 0xccdcff : 0xffdfac)
-    ambient.intensity = dark ? 0.67 : 1.37
-    rim.intensity = dark ? 1.11 : 1.57
-    rim.color.set(dark ? 0x87cefd : 0xffddd0)
+    daylight(stage).illuminate(sun, ambient, rim)
   }
   loadTrack()
   ui = setupMenu({

@@ -17,6 +17,8 @@ export function districts({
   luminous,
   towers,
   bricks,
+  light,
+  cast,
   rand,
 }) {
   const { land, sky, kind } = stage
@@ -56,20 +58,40 @@ export function districts({
   // Instance R/G select a quadrant of the atlas. B sets individual exposure.
   // Bake shadows and glazing details once instead of drawing every window.
   fronts.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <uv_vertex>',
-        `
+    shader.uniforms.keyDirection = { value: light.direction }
+    shader.uniforms.direct = { value: dark ? 0 : sky === 'rain' ? 0.15 : 1 }
+    shader.vertexShader =
+      'uniform vec3 keyDirection; uniform float direct; varying vec2 pane;\n' +
+      shader.vertexShader
+        .replace(
+          '#include <uv_vertex>',
+          `
       #include <uv_vertex>
       vMapUv=(.006+vMapUv*.988+instanceColor.rg)*.5;
     `,
-      )
-      .replace(
-        '#include <color_vertex>',
+        )
+        .replace(
+          '#include <color_vertex>',
+          `
+      vec3 axis=normalize(mat3(instanceMatrix)*normal);
+      float sunlit=max(0.,dot(axis,keyDirection));
+      vec3 ray=normalize(cameraPosition-(instanceMatrix*vec4(position,1.)).xyz);
+      float grazing=1.-abs(dot(ray,axis));
+      pane=vec2(uv.y,grazing*grazing*direct);
+      vec3 warm=vec3(1.24,1.03,.79)*sunlit;
+      vec3 indirect=vec3(.59,.68,.83)+.17*uv.y;
+      vColor=mix(vec3(.89),indirect+warm,direct)*instanceColor.b*(.73+.27*uv.y);
+    `,
+        )
+    shader.fragmentShader =
+      'varying vec2 pane;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
         `
-      float sideShade=.73+.27*max(normal.z,0.)-.18*normal.x;
-      float ambient=.72+.28*smoothstep(0.,.45,uv.y);
-      vColor=vec3(sideShade*ambient*instanceColor.b);
+      #include <map_fragment>
+      // Sky catches the cooler glazed portions of the atlas at grazing angles.
+      float glass=smoothstep(.012,.11,diffuseColor.b-diffuseColor.r);
+      diffuseColor.rgb+=glass*pane.y*mix(vec3(.032,.054,.07),vec3(.19,.28,.34),pane.x);
     `,
       )
   }
@@ -110,6 +132,9 @@ export function districts({
   }).translate(0, 0, -6)
   const plaster = new T.MeshLambertMaterial()
   const brick = new T.MeshLambertMaterial({ map: bricks })
+  const foliage = village
+    ? new T.MeshLambertMaterial({ map: surface(lawn, 2, 1) })
+    : null
   const sign = new T.MeshBasicMaterial({
     map: texture(512, 128, (c, w, h) => {
       c.fillStyle = ny ? '#10674d' : '#193455'
@@ -141,6 +166,7 @@ export function districts({
   })
   return function populate(start, add, beam) {
     function tree(s, x, h) {
+      cast(s, x, h, h * 0.32, 0.88, true)
       const angle = heading(s) + rand() * 0.7
       const tint = dark ? 0x505466 : rand() > 0.55 ? 0xd2d999 : 0xacc398
       for (let i = 0; i < 2; i++)
@@ -205,11 +231,22 @@ export function districts({
           ? Math.floor(rand() * 4)
           : Math.abs(Math.trunc(s / spacing) + (side > 0 ? 1 : 2) + kind) % 4
         if (village) {
-          tree(s - 10, side * (15 + rand() * 6), 6 + rand() * 5)
-          if (rand() < 0.105) continue
-          const x = 20 + rand() * 6,
-            h = 6 + rand() * 2,
+          tree(s - 10, side * (15 + rand() * 6), 7 + rand() * 6)
+          // Terraced gardens, hedge breaks, orchard trees behind the houses.
+          tree(s + 4, side * 36, 12 + rand() * 8)
+          for (const z of [-9, 9]) {
+            box(foliage, 13.7, 0.6, z, 1.27, 1.3, 10.7, 0x87a467)
+            if (style % 2) box(brick, 13, 0.32, z, 0.44, 0.72, 11, 0xaf9e87)
+          }
+          if (rand() < 0.095) {
+            for (let t = -7; t < 10; t += 8)
+              tree(s + t, side * 23, 9 + rand() * 7)
+            continue
+          }
+          const x = 21 + rand() * 6,
+            h = 5.6 + rand() * 2.1,
             roof = [0xb95736, 0x445472, 0x784435, 0x616866][style]
+          cast(s, side * (x - 5.5), h + 1, 6.4)
           box(fronts, x, h / 2 - 0.29, 0, 11, h, 12, facade(style))
           for (const flank of [-1, 1]) {
             const q = new T.Quaternion().setFromEuler(
@@ -223,7 +260,30 @@ export function districts({
               q,
             )
           }
+          // Exposed rafters, gable trim, an attic vent and chimney crown.
+          const trim = style === 2 ? 0x573d32 : 0xf5eddb
+          for (const e of [-1, 1]) {
+            beam(
+              point(x + 5.74 * e, h - 0.38, -6.33),
+              point(x, h + 2.55, -6.33),
+              0.22,
+              trim,
+            )
+            box(structure, x + e * 5.6, h - 0.31, 0, 0.33, 0.28, 12.5, trim)
+          }
+          box(structure, x, h + 0.65, -6.02, 1.52, 1.36, 0.17, trim)
+          box(structure, x, h + 0.65, -6.15, 1.28, 1.1, 0.12, 0x203343)
+          box(structure, x, h + 0.65, -6.24, 0.09, 1.05, 0.08, trim)
+          box(structure, x, h + 0.65, -6.24, 1.28, 0.09, 0.08, trim)
           box(brick, x + 3, h + 1.6, 2, 1, 4.1, 0.95, 0xa9a09b)
+          box(structure, x + 3, h + 3.69, 2, 1.3, 0.28, 1.26, 0x4a3939)
+          box(brick, x, 0.15, 0, 11.23, 0.72, 12.24, 0x957964)
+          if (style === 1 || style === 3) {
+            // A smaller wing breaks up the otherwise symmetrical footprint.
+            box(fronts, x + 3, 2.03, -7.4, 9, 4.7, 6.2, facade((style + 1) % 4))
+            box(tiles, x + 3, 4.48, -7.4, 9.66, 0.46, 6.71, roof)
+            box(structure, x + 3, 4.12, -10.63, 9.4, 0.19, 0.2, trim)
+          }
           add(
             plaster,
             trackPos(s, x * side, h - 0.51),
@@ -285,7 +345,28 @@ export function districts({
           box(structure, x + 6, 1.4, 10, 6, 3, 5, 0x876048)
           box(structure, x + 6, 3.1, 10, 6.6, 0.36, 5.5, roof)
         } else {
-          const h = metro ? 26 + rand() * 21 : 10 + rand() * 6
+          // Side streets and recessed courtyards interrupt the main frontage.
+          const setback =
+            (Math.abs(Math.floor(s / 20)) + (side > 0 ? 1 : 3) + kind) % 7 === 0
+          if (setback) {
+            tree(s - 5, side * 15, 8.6)
+            tree(s + 5, side * 16, 7.2)
+            box(
+              fronts,
+              33,
+              metro ? 14 : 5,
+              0,
+              12,
+              metro ? 29 : 11,
+              19,
+              facade(style),
+            )
+            box(structure, 26, 1.35, 0, 0.45, 2.7, 18.6, 0x59524c)
+            box(ground, 20, 0.16, 0, 16, 0.16, 16, 0xd5c8bc)
+            continue
+          }
+          const h = metro ? 23 + rand() * 25 : 10 + rand() * 6
+          cast(s, side * 17, h, 9.3)
           const shopDepth = metro ? 18 : 13
           box(
             fronts,
@@ -343,7 +424,31 @@ export function districts({
             )
           }
           if (town) {
-            // Shop awnings, wrought iron balconies and hanging business signs.
+            // Sloping canvas awning, projecting valance and contrasting stripes.
+            const cloth = [0x19624d, 0xa43224, 0x294d70, 0xa46b29][style]
+            const canopyH = storey * 0.79
+            const tilt = new T.Quaternion().setFromEuler(
+              new T.Euler(0, angle, side * 0.22, 'YXZ'),
+            )
+            add(
+              structure,
+              point(15.97, canopyH, 0),
+              [2.25, 0.14, 16.8],
+              cloth,
+              tilt,
+            )
+            box(structure, 14.9, canopyH - 0.32, 0, 0.13, 0.29, 16.8, cloth)
+            if (style !== 2)
+              for (let k = -7; k <= 7; k++) {
+                add(
+                  structure,
+                  point(15.97, canopyH + 0.08, k * 1.1),
+                  [2.25, 0.038, 0.43],
+                  0xf5eacb,
+                  tilt,
+                )
+              }
+            // Projecting balconies, wrought iron balconies and hanging business signs.
             for (const edge of [-1, 1]) {
               const z = 4.64 * edge
               box(structure, 16.2, storey - 0.25, z, 1.73, 0.21, 7.6, 0xe6d8bc)
@@ -384,6 +489,33 @@ export function districts({
               [0x275548, 0xb84726, 0x273958, 0x754a34][style],
             )
             box(luminous, 14.84, 2.63, 7.75, 0.77, 0.12, 0.05, 0xffcd76)
+          }
+          if (metro && style !== 3) {
+            const edgeColor = style === 1 ? 0x956e5b : 0xcac1ad
+            for (const floor of [1, 3, 7, 10]) {
+              box(
+                structure,
+                16.79,
+                floor * storey - 0.28,
+                0,
+                0.6,
+                0.31,
+                18.86,
+                edgeColor,
+              )
+            }
+            if (style === 0)
+              for (const z of [-8.9, -3.08, 3.08, 8.9])
+                box(
+                  structure,
+                  16.7,
+                  h * 0.51,
+                  z,
+                  0.79,
+                  h * 0.98,
+                  0.62,
+                  0xd1cabe,
+                )
           }
           if (ny && style === 1) {
             // Stepped external fire escapes, inset window bays and cornices.
@@ -459,7 +591,22 @@ export function districts({
                 box(structure, 12.54, 0.42, z, 2.07, 0.64, 0.76, 0x11131e)
             }
           } else {
+            // Gables close the gap beneath the pitched, tiled roofs.
+            add(
+              plaster,
+              point(23.5, h - 0.34, 0),
+              [1.19, 0.87, 1.54],
+              0xd7bc95,
+              angle,
+              peak,
+            )
             box(brick, 25, h + 0.71, 3, 1.1, 2.79, 1.3, 0xc8b0a1)
+            if (style === 1 || style === 3) {
+              for (const z of [-6, 0, 6]) {
+                box(fronts, 19.45, h + 0.47, z, 3.45, 2.36, 3.4, facade(style))
+                box(tiles, 19.45, h + 1.74, z, 3.88, 0.28, 3.85, 0xa07c62)
+              }
+            }
             for (const flank of [-1, 1]) {
               const q = new T.Quaternion().setFromEuler(
                 new T.Euler(0, angle, -flank * side * 0.335, 'YXZ'),
