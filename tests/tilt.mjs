@@ -10,7 +10,7 @@ for (const [beta, gamma, rotation] of [
   assert.ok(Math.abs(roll(beta, gamma, rotation) - 20) < 1e-6)
   assert.ok(Math.abs(roll(-beta, -gamma, rotation) + 20) < 1e-6)
 }
-assert.equal(steering(6, 5, 22), 0)
+assert.equal(steering(5.75, 5, 22), 0)
 assert.equal(steering(27, 5, 22), 1)
 assert.equal(steering(-40, 5, 22), -1)
 assert.ok(steering(11, 0, 14) > steering(11, 0, 32))

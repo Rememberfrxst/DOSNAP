@@ -10,6 +10,15 @@ for (const path of [...process.argv.slice(2), '.']) {
     import(pathToFileURL(resolve(path, 'src/' + name + '.js')))
   const { Race, setStage } = await source('race')
   const { steering, tiltAxis } = await source('tilt')
+  const limit =
+    path === '.' ? (await source('controls')).defaultRange : tiltAxis ? 15 : 24
+  console.log(
+    path,
+    'full lock',
+    limit,
+    'degrees, steering at 5°',
+    (100 * steering(5, 0, limit)).toFixed(1) + '%',
+  )
   for (const fps of [30, 60, 90, 120]) {
     let worst = 0,
       reverse = 0,
@@ -23,7 +32,6 @@ for (const path of [...process.argv.slice(2), '.']) {
         race.v = 45
         let axis = 0
         function change(dir) {
-          const limit = tiltAxis ? 15 : 24
           const next = steering(dir * limit, 0, limit)
           for (let n = 1; n <= fps; n++) {
             axis = tiltAxis
@@ -49,7 +57,7 @@ for (const path of [...process.argv.slice(2), '.']) {
       [worst, reverse, release].map((x) => x.toFixed(1)),
     )
     if (path === '.') {
-      assert.ok(worst <= 34 && reverse <= 34 && release <= 50.1)
+      assert.ok(Math.max(worst, reverse, release) <= 1000 / fps + 1e-6)
     }
   }
 }

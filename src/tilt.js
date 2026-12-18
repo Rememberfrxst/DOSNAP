@@ -1,3 +1,6 @@
+import { steering } from './controls.js'
+export { steering }
+
 // Return gravity projection along the display's short or long edge as it rotates.
 const rad = Math.PI / 180
 export function roll(beta, gamma, rotation) {
@@ -7,15 +10,10 @@ export function roll(beta, gamma, rotation) {
     Math.sin(beta * rad) * Math.sin(rot)
   return Math.asin(Math.max(-1, Math.min(1, proj))) / rad
 }
-export function steering(angle, centre, range) {
-  const diff = angle - centre
-  const x = Math.min(1, Math.max(0, (Math.abs(diff) - 1.1) / (range - 1.1)))
-  return Math.sign(diff) * x * (0.9 + 0.1 * x)
-}
 // The hardware already fuses gyro and gravity. Never queue old angles.
 export function tiltAxis(last, target, dt, response) {
   if (response === 'Direct' || !response) return target
-  const tau = response === 'Balanced' ? 0.016 : 0.042
+  const tau = response === 'Balanced' ? 0.012 : 0.032
   return target + (last - target) * Math.exp(-dt / tau)
 }
 export function createTilt(prefs, save) {
@@ -43,7 +41,10 @@ export function createTilt(prefs, save) {
   }
   function onMove(e) {
     if (!active || e.beta == null || e.gamma == null) return
-    measure(roll(e.beta, e.gamma, readOrientation()))
+    const current = readOrientation()
+    if (rotation !== null && current !== rotation) reset()
+    rotation = current
+    measure(roll(e.beta, e.gamma, current))
   }
   function reset() {
     centre = null
@@ -107,6 +108,11 @@ export function createTilt(prefs, save) {
           ? 'Motion denied · use arrows'
           : 'No signal · use arrows'
       if (status && status.textContent !== value) status.textContent = value
+      const meter = document.getElementById('tiltMeter')
+      if (meter) {
+        meter.style.setProperty('--turn', String(ok ? axis : 0))
+        meter.hidden = !ok
+      }
     }
     const nextLabel = ok ? 'CENTER' : 'ARROWS'
     if (label.textContent !== nextLabel) label.textContent = nextLabel

@@ -1041,6 +1041,7 @@ nav svg {
   text-shadow: 0 1px 4px #0b1020;
 }
 #routeMap canvas {
+  object-fit: contain;
   height: clamp(81px, 20vh, 164px);
   width: 100%;
   display: block;
@@ -1191,29 +1192,56 @@ nav svg {
   }
 }
 
-.routeOnly #routeMap,
-.routeOnly #routeMap[aria-pressed='true'] {
+.compactMap #routeMap,
+.compactMap #routeMap[aria-pressed='true'] {
   border: 0;
   background: transparent;
   box-shadow: none;
   border-radius: 0;
   -webkit-tap-highlight-color: transparent;
 }
-.routeOnly #routeMap canvas {
+.compactMap #routeMap canvas {
   height: clamp(92px, 29vh, 204px);
+  object-position: center top;
 }
-.routeOnly .opponents,
-.routeOnly .mapLabel {
+.compactMap .opponents,
+.compactMap .mapLabel {
   display: none;
 }
 @media (orientation: landscape) and (max-height: 540px) {
-  .routeOnly[data-map='Right'] #routeMap canvas,
-  .routeOnly.swap[data-map='Left'] #routeMap canvas {
+  .compactMap[data-map='Right'] #routeMap canvas,
+  .compactMap.swap[data-map='Left'] #routeMap canvas {
     height: 26vh;
   }
 }
 @media (orientation: portrait) {
-  .routeOnly #routeMap canvas {
-    height: min(19vh, 164px);
+  .compactMap #routeMap canvas {
+    height: min(18vh, 105px);
   }
+}
+/* Live use of the calibrated tilt range, with a fixed centre tick. */
+#tiltMeter {
+  position: relative;
+  width: min(166px, 38vw);
+  margin: 7px 0 3px;
+  height: 5px;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    #394861 49.3%,
+    white 49.3% 50.7%,
+    #394861 50.7%
+  );
+}
+#tiltMeter::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: calc(50% + var(--turn, 0) * 48%);
+  transform: translateX(-50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 100%;
+  background: #42efff;
+  box-shadow: 0 0 8px #42efff73;
 }

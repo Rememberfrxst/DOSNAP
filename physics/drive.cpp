@@ -1,4 +1,5 @@
 #include "contact.h"
+#include "steering.hpp"
 // World-space steering integrated in road coordinates. SI units, positive X to
 // the right. Plain double records provide a shared, zero-copy ABI for the JS
 // renderer.
@@ -190,11 +191,7 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
   if (!d.started)
     return;
   const double speed = d.v;
-  // A sensor already provides an analogue angle. The slow digital button
-  // ramp would otherwise stack on top of both sensor and tyre response.
-  d.steer = tilt ? steer
-                 : approach(d.steer, steer,
-                            (steer == 0 ? 18 : 11) * 1500 / spec.mass, dt);
+  d.steer = steering::rack(d.steer, steer, spec.mass, tilt, dt);
   d.drift = !d.flying && hand && speed > 15 && !brake &&
             (absval(d.steer) > .06 || absval(d.slip) > .05);
   if (d.charge >= 8)
@@ -244,12 +241,7 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
   const double maxRate = clamp(d.v * .104, 0, 1.26) / (1 + .011 * d.v);
   const double target = (d.flying ? .74 : 1) * d.steer * sensitivity * maxRate *
                         grip * (d.drift ? 1.46 : 1) * (brake ? .79 : 1);
-  const double response = tilt ? (d.drift ? 23 : 42 + 36 * stability)
-                               : (d.drift ? 4.9 : 10 + 12 * stability);
-  // Grip already limits the attainable yaw. Keep counter-steering responsive
-  // on snow without increasing the available tyre force.
-  const double turnIn = tilt && !d.drift ? .8 + .2 * grip : grip;
-  d.rate = approach(d.rate, target, response * turnIn, dt);
+  d.rate = steering::turn(d.rate, target, grip, stability, tilt, d.drift, dt);
   if (!d.v)
     d.rate = 0;
   const double delta = d.rate * dt;

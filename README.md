@@ -1,4 +1,4 @@
-# DOSNAP · Redline Coast 8.0
+# DOSNAP · Redline Coast 9.0
 
 An offline arcade racer with seven original Blender cars, four rivals in each of 50 events across ten regions, touch and tilt steering, a live route map, 567 launch ramps, rival takedowns and collectible energy bottles.
 
@@ -8,11 +8,11 @@ An offline arcade racer with seven original Blender cars, four rivals in each of
 
 ## Start racing
 
-**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 7. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
+**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 8. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
 
 **Browser** users can open the downloaded HTML in a modern browser with WebGL 2, WebAssembly and hardware acceleration. If local HTML is restricted, run `python3 -m http.server 3000` in the project folder and visit `http://localhost:3000`.
 
-**Upgrading from 5.0, 6.0 or 7.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. If you upgrade from 4.0, the old 24° full-lock setting moves to 15°. Other saved angles stay unchanged. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
+**Upgrading from 5.0 through 8.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. The previous 15° setting and the stock 24° setting from 4.0 move to 9° once. Other saved angles stay unchanged. You can set 15° again in Driving. The old plain map gains car markers. A saved detailed panel, side preference or hidden map stays as selected. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
 
 ### Speed, time and finish moves
 
@@ -26,10 +26,12 @@ Select **Settings → Driving → Finish move → Backflip** for the [aerial fin
 
 ### Map and jumps
 
-The default **Route only** view shows a single line over the road. White is the route ahead. Cyan is the stretch behind you. Tap the line to switch between the nearby bends and the full course. On a keyboard use **M** unless you assigned it to another control.
+The default **Route + cars** map sits beneath your position in the upper left. A cyan arrow shows your car. Gold dots show all four rivals, and red dots show rivals spinning after a hit. Cars ahead appear above your arrow. Those behind appear below it. Rings at the ends of the line show rivals beyond the visible section.
+
+Tap the map to switch between nearby bends and the full route. On a keyboard press **M** unless you assigned it to another action. White marks the route ahead and cyan marks the part already covered.
 
 - **Settings → Driving → Route map** moves the map to the left or right, or turns it off.
-- **Settings → Driving → Map details → Route + rivals** restores the optional counters, rival markers, pink ramps and finish flag. The cyan arrow marks your car, gold dots mark rivals and red dots mark spinning rivals. Distant rivals stay at the edges until they get closer.
+- **Settings → Driving → Map details** also offers **Route only** for a plain line and **Cars + stats** for counts ahead and behind, progress, ramps and the finish flag.
 
 ![Ramp approach with live route map](art/ramp.png)
 
@@ -39,17 +41,27 @@ Each level has 4 to 19 ramps. Hit the chevrons at speed to clear other cars. Fas
 
 ### Choose your steering
 
-Open **Settings → Driving**. **Left / Right Buttons** gives you two thumb controls. Tap for a small correction or hold for a tighter turn. Slide across the gap to change direction without releasing the throttle.
+Open **Settings → Driving**. **Left / Right Buttons** gives you two thumb controls. Tap for a small correction or hold for a tighter turn. A held button sends the full steering command after 140 ms. Slide across the gap to change direction without releasing the throttle.
 
 For **Phone Tilt**, follow these steps.
 
 1. Select **Phone Tilt**. Allow motion access if your browser asks. Android prefers a rotation vector from the phone’s motion sensors, with gravity and accelerometer fallbacks. The browser version uses device orientation when supported, typically on HTTPS or localhost.
-2. Hold the phone in your normal driving position and tap **Set center**. The readout should show 0°. A 1.1° dead zone filters small hand movements. Set **Tilt response** to **Direct** for the fastest input. **Balanced** and **Smooth** filter more hand movement. **Full tilt at** defaults to 15°. Lower it towards 8° for tighter turns with less wrist movement, or raise it towards 42° for gentler steering.
+2. Hold the phone in your normal driving position and tap **Set center**. The readout should show 0°. The meter shows direction and steering strength. A 0.75° dead zone filters small hand movements. Set **Tilt response** to **Direct** for the fastest input. **Balanced** and **Smooth** filter more hand movement. **Full tilt at** defaults to 9°. Lower it towards 6° for tighter turns with less wrist movement, or raise it towards 42° for gentler steering.
 3. Hold **GAS** and lower the left or right edge to turn. Tap **Center** during a race to recalibrate. During tilt driving, the arrows disappear and the wheel shows your steering input. If there is no motion signal or access is denied, the arrows return automatically.
 
-The Android app requests a 10 ms sensor interval during calibration and racing. The phone controls the actual delivery rate. Tilt input and physics can run on every display callback even when graphics are limited to 30 frames per second. It passes the lateral angle to the offline game and stores the chosen center per orientation on the device. It does not send sensor readings over the network.
+The Android app requests a 5 ms sensor interval with no batching during calibration and racing. Each input tick reads the latest sample and rejects readings older than 120 ms. The phone controls the actual delivery rate. Tilt input and physics can run on every display callback even when graphics are limited to 30 frames per second. It passes the lateral angle to the offline game and stores the chosen center per orientation on the device. It does not send sensor readings over the network.
 
 ![Tilt settings](art/steering.png)
+
+### Steering response
+
+At 5° from center, Direct mode sends 57% steering with the 9.0 defaults, up from 26% in 8.0. The following measurements are from a simulation of all seven cars on dry, wet and snowy roads. Reversal measures time to half of the opposite target turning rate. Release measures time to drop below 10% of the full turning rate. The simulation excludes hardware, sensor delivery, rendering and display latency.
+
+| Simulation | Reversal in 8.0 | Reversal in 9.0 | Release in 8.0 | Release in 9.0 |
+| --- | ---: | ---: | ---: | ---: |
+| 60 Hz | 16.7 ms | 16.7 ms | 33.3 ms | 16.7 ms |
+| 90 Hz | 22.2 ms | 11.1 ms | 33.3 ms | 11.1 ms |
+| 120 Hz | 16.7 ms | 8.3 ms | 25.0 ms | 8.3 ms |
 
 ### At the wheel
 
@@ -145,13 +157,25 @@ The same ten camera positions in Chromium at 820 × 400 with four rivals produce
 
 ## Development
 
-Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run build` to produce the portable HTML. The Android WebView and desktop browser use the same assets and WebAssembly module. Rendering, menus, sound and input are implemented in JavaScript. The game draws cars with batched wheels and simplified distant models. Reusable particles, three pooled bottle models and instanced scenery limit per-frame work. The renderer streams 160 m road sections near the player and discards old ones. Physics substeps run inside WebAssembly. A cursor tracks the next bottle so the simulation can skip all previously passed items. Nearby buildings share a single façade atlas per district. Reusable transform buffers reduce allocations as the road streams in. Distant batches skip small decorative objects.
+Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run build` to produce the portable HTML. The Android WebView and desktop browser use the same assets and WebAssembly modules.
 
-- `npm run physics` uses Zig 0.13.0 as a cross-compiler. Set `ZIG` to the executable path if needed. It compiles the C11 vehicle contact solver and C++17 driving simulation to WebAssembly, then regenerates `src/drive.generated.js`. The checked-in file lets normal builds run without Zig. Physics substeps are at most 1/120 second. Each race owns a fixed block of WebAssembly memory shared with JS through typed views.
+| Component | Responsibility |
+| --- | --- |
+| `android/TiltSensor.java` | Android sensor selection, sample freshness, screen rotation and app lifecycle |
+| `src/tilt.js` and `src/controls.js` | Calibration, optional smoothing and combining keyboard, touch and sensor inputs |
+| `physics/controls.c` | C11 tilt and button response curves shared by calibration and racing |
+| `physics/steering.hpp` and `physics/drive.cpp` | C++17 steering, yaw response, vehicle dynamics and race simulation |
+| `physics/contact.c` | C11 vehicle contact solver |
+| `src/map-projection.js` and `src/route-map.js` | Route projection, marker spacing, visibility and canvas drawing |
+
+The game draws cars with batched wheels and simplified distant models. Reusable particles, three pooled bottle models and instanced scenery limit per-frame work. The renderer streams 160 m road sections near the player and discards old ones. Physics substeps run inside WebAssembly. A cursor tracks the next bottle so the simulation can skip all previously passed items. Nearby buildings share a single façade atlas per district. Reusable transform buffers reduce allocations as the road streams in. Distant batches skip small decorative objects.
+
+- `npm run physics` uses Zig 0.13.0 as a cross-compiler. Set `ZIG` to the executable path if needed. It compiles the C and C++ modules to WebAssembly, then regenerates `src/controls.generated.js` and `src/drive.generated.js`. The checked-in files let normal builds run without Zig. Physics substeps are at most 1/120 second. Each race owns a fixed block of WebAssembly memory shared with JS through typed views.
 - `npm run model` regenerates all seven GLBs with Blender 4.3.2 on PATH and bakes the compact body indices with meshoptimizer. Run `node art/lod.mjs` after changing an individual model. Rebuild the HTML after asset or physics changes.
 - `npm test` checks the models, driving dynamics, collisions, all 350 car and event combinations using a test-only controller, and Chromium rendering. Run `node tests/championship.mjs --tilt` to exercise the analogue steering physics across the same combinations. Set `CHROME` if the executable differs from `/usr/bin/chromium`.
 - `npm run tilt-test` uses simulated inputs to test landscape and portrait direction, calibration, saved controls, permission-independent fallback and sensor subscription changes. Test on a physical phone to measure real motion response.
-- `node tests/response.mjs /path/to/v4` compares simulated full tilt from sensor input to half the target turn rate. It runs all seven cars on dry, wet and snowy roads. At 60 Hz, the slowest run in Direct mode took one tick (16.7 ms), compared with 13 ticks (216.7 ms) in 4.0. These are simulation times. They exclude the physical sensor, OS scheduling, rendering and display latency.
+- `node tests/response.mjs /path/to/v8` compares steering with a checkout of version 8.0. Omit the path to test just the current build.
+- `node tests/map.mjs` checks 3,500 live and full map layouts across all 50 routes, including tightly packed rivals at the boundaries. `node tests/controls.mjs` checks the compiled input curves, simultaneous buttons, sensor fallback and direction changes.
 - `npm run scenery-test` checks road shadows in all levels and renders all ten regions at the camera positions in `tests/scenery.cjs`. Screenshots and `scenery.json` in `test-output/` record each view, draw calls, triangles and active textures.
 - `node art/sky.mjs /path/to/domes` bakes the five upper hemispheres from the 2K RGBE downloads named by asset ID with the .hdr extension. `node art/ridges.mjs` computes the distant mountain normal and depth map. Both use ImageMagick 7. `node art/firs.cjs` rebuilds the two seasonal tree variants with @napi-rs/canvas 0.1.100. The original asphalt and cliff JPEGs are compressed to WebP at quality 89 and 88 for the runtime.
 - `npm run stream-test` checks road coverage across five routes up to level 50, restarts, distance-based detail reduction, the seven-section cache limit, smoke batching and a rendered nitro takedown.

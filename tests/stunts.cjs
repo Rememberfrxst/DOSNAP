@@ -77,6 +77,13 @@ const http = require('node:http')
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text().slice(0, 400))
     })
+    await page.addInitScript(() => {
+      localStorage.redline5 = JSON.stringify({
+        range: 15,
+        mapDetails: false,
+        centres: { 90: 7 },
+      })
+    })
     await page.goto('http://127.0.0.1:' + server.address().port)
     await page.waitForFunction(() => !!window.drive)
     fs.mkdirSync('test-output', { recursive: true })
@@ -116,12 +123,33 @@ const http = require('node:http')
         const a = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
         return a.filter((v, i) => i % 4 === 3 && v > 0).length
       })
+    // Verify actual painted pixels, including the full route where the field bunches up.
+    const checkCars = async (visible = true) => {
+      const result = await page.locator('#routeMap canvas').evaluate((c) => {
+        const a = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+        let dots = 0,
+          arrow = 0
+        for (let i = 0; i < a.length; i += 4) {
+          if (a[i] === 255 && a[i + 1] === 207 && a[i + 2] === 56) dots++
+          if (a[i] === 54 && a[i + 1] === 244 && a[i + 2] === 255) arrow++
+        }
+        return { dots, arrow }
+      })
+      if (visible)
+        assert.ok(
+          result.dots > 1200 && result.arrow > 450,
+          JSON.stringify(result),
+        )
+      else assert.deepEqual(result, { dots: 0, arrow: 0 })
+    }
+    await checkCars()
     const live = await routePixels()
     assert.ok(live > 100 && live < 14000)
     await page.tap('#routeMap')
     await draw()
     assert.equal(await page.innerText('#mapMode'), 'FULL ROUTE')
     assert.notEqual(await routePixels(), live)
+    await checkCars()
     await snap('full-route')
     await page.tap('#routeMap')
     const lift = await page.evaluate(() => drive.hop())
@@ -186,16 +214,30 @@ const http = require('node:http')
     await snap('map-right')
     await page.setViewportSize({ width: 640, height: 360 })
     await draw()
+    await draw()
     await snap('map-compact')
     await checkHud()
     await page.setViewportSize({ width: 360, height: 740 })
+    await draw()
     await draw()
     await snap('map-portrait')
     await checkHud()
     await page.setViewportSize({ width: 820, height: 400 })
     await page.tap('#pause')
     await page.tap('#tune')
-    await page.selectOption('[data-opt=mapDetails]', 'true')
+    assert.equal(await page.inputValue('[data-opt=mapDetails]'), 'Racers')
+    const save = await page.evaluate(() => JSON.parse(localStorage.redline5))
+    assert.equal(save.range, 9)
+    assert.equal(save.centres[90], 7)
+    await page.selectOption('[data-opt=mapDetails]', 'Route')
+    await page.tap('#closePanel')
+    await page.tap('#resume')
+    await draw()
+    await draw()
+    await checkCars(false)
+    await page.tap('#pause')
+    await page.tap('#tune')
+    await page.selectOption('[data-opt=mapDetails]', 'Detailed')
     await page.selectOption('[data-opt=finishMove]', 'Flip')
     await page.tap('#closePanel')
     await page.tap('#resume')

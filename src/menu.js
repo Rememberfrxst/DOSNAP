@@ -1,3 +1,4 @@
+import { defaultRange } from './controls.js'
 import { levels, models, regions } from './stages.js'
 const $ = (id) => document.getElementById(id),
   body = document.body
@@ -7,7 +8,8 @@ const defaults = {
   paint: models.map(() => null),
   auto: false,
   steering: 'Buttons',
-  range: 15,
+  range: defaultRange,
+  controlsVersion: 9,
   tiltResponse: 'Direct',
   centres: {},
   side: 'Left',
@@ -20,7 +22,7 @@ const defaults = {
   camera: 'Chase',
   finishMove: 'Slide',
   map: 'Left',
-  mapDetails: false,
+  mapDetails: 'Racers',
   layout: {},
   records: {},
   keys: {
@@ -35,9 +37,12 @@ const defaults = {
 const fresh = () => JSON.parse(JSON.stringify(defaults))
 export const prefs = fresh()
 try {
-  if (localStorage.redline5)
-    Object.assign(prefs, JSON.parse(localStorage.redline5))
-  else if (localStorage.redline4) {
+  if (localStorage.redline5) {
+    const previous = JSON.parse(localStorage.redline5)
+    Object.assign(prefs, previous)
+    if (!previous.controlsVersion && previous.range === 15)
+      prefs.range = defaultRange
+  } else if (localStorage.redline4) {
     const previous = JSON.parse(localStorage.redline4)
     Object.assign(prefs, previous)
     // Adopt the quicker default only for the old stock steering range.
@@ -53,6 +58,9 @@ try {
     for (const rec of Object.values(prefs.records)) delete rec.time
   }
 } catch {}
+// Preserve the optional detailed panel. Existing plain routes gain markers.
+if (typeof prefs.mapDetails === 'boolean')
+  prefs.mapDetails = prefs.mapDetails ? 'Detailed' : 'Racers'
 export function save() {
   try {
     localStorage.redline5 = JSON.stringify(prefs)
@@ -128,7 +136,7 @@ export function menu(actions) {
     $('sound').classList.toggle('muted', prefs.mute)
     layout()
     body.dataset.map = prefs.map
-    body.classList.toggle('routeOnly', !prefs.mapDetails)
+    body.classList.toggle('compactMap', prefs.mapDetails !== 'Detailed')
     body.classList.toggle('tiltMode', prefs.steering === 'Tilt')
     actions.tilt.sync()
   }
@@ -262,13 +270,13 @@ export function menu(actions) {
         <button id="tiltMode" aria-pressed="${prefs.steering === 'Tilt'}" class="${prefs.steering === 'Tilt' ? 'chosen' : ''}">
         <svg viewBox="0 0 34 30"><rect x="6" y="8" width="22" height="14" rx="3" transform="rotate(-18 17 15)"/><path d="M3 10Q5 3 14 3M20 27Q29 27 31 20"/></svg>Phone Tilt</button></div>` +
         (prefs.steering === 'Tilt'
-          ? `<div class="calibrate"><div>Hold steady, then set center<br><span id="tiltStatus">Listening…</span></div><button id="zeroTilt">Set center</button></div>` +
+          ? `<div class="calibrate"><div>Hold steady, then set center<br><span id="tiltStatus">Listening…</span><div id="tiltMeter" hidden aria-hidden="true"></div></div><button id="zeroTilt">Set center</button></div>` +
             choice('tiltResponse', 'Tilt response', [
               ['Direct', 'Direct · fastest'],
               ['Balanced', 'Balanced'],
               ['Smooth', 'Smooth'],
             ]) +
-            slider('range', 'Full tilt at', 8, 42)
+            slider('range', 'Full tilt at', 6, 42)
           : '') +
         slider('sensitivity', 'Steering sensitivity', 50, 150) +
         slider('assist', 'Steering damping', 0, 100) +
@@ -278,8 +286,9 @@ export function menu(actions) {
           ['Off', 'Off'],
         ]) +
         choice('mapDetails', 'Map details', [
-          [false, 'Route only'],
-          [true, 'Route + rivals'],
+          ['Racers', 'Route + cars'],
+          ['Route', 'Route only'],
+          ['Detailed', 'Cars + stats'],
         ]) +
         choice('finishMove', 'Finish move', [
           ['Slide', 'Drift stop'],

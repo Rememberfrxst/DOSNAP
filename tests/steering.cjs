@@ -40,7 +40,7 @@ const http = require('node:http')
     await page.tap('#settings')
     await page.tap('#tiltMode')
     assert.equal(await page.inputValue('[data-opt=tiltResponse]'), 'Direct')
-    assert.equal(await page.inputValue('[data-opt=range]'), '15')
+    assert.equal(await page.inputValue('[data-opt=range]'), '9')
     await page.selectOption('[data-opt=tiltResponse]', 'Smooth')
     await page.selectOption('[data-opt=tiltResponse]', 'Direct')
     await page.waitForFunction(() =>
@@ -54,9 +54,20 @@ const http = require('node:http')
     await page.waitForFunction(
       () => document.querySelector('#tiltStatus').textContent === '6°',
     )
+    assert.ok(
+      await page
+        .locator('#tiltMeter')
+        .evaluate((el) => Number(el.style.getPropertyValue('--turn')) > 0.6),
+    )
     await page.tap('#zeroTilt')
     await page.waitForFunction(
       () => document.querySelector('#tiltStatus').textContent === '0°',
+    )
+    assert.equal(
+      await page
+        .locator('#tiltMeter')
+        .evaluate((el) => el.style.getPropertyValue('--turn')),
+      '0',
     )
     await page.screenshot({ path: 'test-output/steering.png' })
     await page.tap('#closePanel')

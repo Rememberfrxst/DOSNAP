@@ -13,9 +13,9 @@ cp index.html "$work/assets/"
 "$tools/aapt2" compile --dir android/res -o "$work/res.zip"
 "$tools/aapt2" link -I "$platform" --manifest android/AndroidManifest.xml -A "$work/assets" -o "$work/app.apk" "$work/res.zip"
 if [[ -n "${ECJ:-}" ]]; then
-  java -jar "$ECJ" -1.8 -proc:none -bootclasspath "$platform" -d "$work/classes" android/MainActivity.java
+  java -jar "$ECJ" -1.8 -proc:none -bootclasspath "$platform" -d "$work/classes" android/MainActivity.java android/TiltSensor.java
 else
-  javac -source 8 -target 8 -bootclasspath "$platform" -d "$work/classes" android/MainActivity.java
+  javac -source 8 -target 8 -bootclasspath "$platform" -d "$work/classes" android/MainActivity.java android/TiltSensor.java
 fi
 "$tools/d8" --min-api 26 --lib "$platform" --output "$work" "$work"/classes/com/dosnap/redlinecoast/*.class
 (cd "$work" && zip -q app.apk classes.dex)

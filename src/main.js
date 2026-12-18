@@ -1,6 +1,7 @@
 import { daylight } from './daylight.js'
 import { finishPose, finishCamera, confetti, duration } from './finish.js'
 import { createMap } from './route-map.js'
+import { drivingInput } from './controls.js'
 import { createTilt } from './tilt.js'
 import { menu as setupMenu, prefs, save, idLabel } from './menu.js'
 import { Sound } from './audio.js'
@@ -23,15 +24,18 @@ const pressed = new Set(),
 const sound = new Sound(prefs)
 const tilt = createTilt(prefs, save)
 const routeMap = createMap(prefs)
+const { sample: input, reset: release } = drivingInput(
+  prefs,
+  pressed,
+  touch,
+  tilt,
+  mobile,
+)
 let mode = 'loading',
   race = new Race(prefs.car),
   count = 3,
   rotate = 0
 let ui, loadTrack
-function release() {
-  pressed.clear()
-  touch.clear()
-}
 function select(id) {
   prefs.id = id
   setStage(id)
@@ -45,8 +49,7 @@ function change(next) {
   mode = body.dataset.mode = next
   tilt.sync()
   if (['pause', 'finish', 'menu', 'celebrate'].includes(next)) {
-    pressed.clear()
-    touch.clear()
+    release()
     document
       .querySelectorAll('.active')
       .forEach((b) => b.classList.remove('active'))
@@ -237,8 +240,7 @@ addEventListener('keydown', (e) => {
 })
 addEventListener('keyup', (e) => pressed.delete(e.code))
 function suspend() {
-  pressed.clear()
-  touch.clear()
+  release()
   if (mode === 'run') pause()
   if (mode === 'celebrate') skipFinish()
   if (mode === 'count') change('menu')
@@ -252,31 +254,6 @@ document.addEventListener('visibilitychange', () => {
 })
 addEventListener('pagehide', suspend)
 addEventListener('orientationchange', () => touch.clear())
-function input() {
-  const controls = {
-    gas: mobile.matches && prefs.auto,
-    sensitivity: prefs.sensitivity / 100,
-    assist: prefs.assist / 100,
-    left: false,
-    right: false,
-    boost: false,
-    brake: false,
-    drift: false,
-  }
-  for (const [action, code] of Object.entries(prefs.keys))
-    if (pressed.has(code)) controls[action] = true
-  for (const [code, action] of Object.entries({
-    ArrowUp: 'gas',
-    ArrowDown: 'brake',
-    ArrowLeft: 'left',
-    ArrowRight: 'right',
-  }))
-    if (pressed.has(code)) controls[action] = true
-  if (prefs.keys.boost === 'ShiftLeft' && pressed.has('ShiftRight'))
-    controls.boost = true
-  for (const key of touch.values()) controls[key] = true
-  return controls
-}
 async function init() {
   const renderer = new T.WebGLRenderer({
     canvas: $('race'),
@@ -335,9 +312,7 @@ async function init() {
     due = 0,
     lastMode = '',
     lastDraw = 0,
-    lastHud = -1,
-    heldFor = 0,
-    lastDirection = 0
+    lastHud = -1
   // Reset the scheduler when returning from a suspended frame.
   addEventListener('focus', () => {
     last = performance.now()
@@ -354,10 +329,10 @@ async function init() {
     if (body.dataset.panel && body.dataset.panel !== 'Garage') return
     const quality = screenProfile.quality
     const fps = mode === 'menu' && mobile.matches ? 20 : quality.fps
-    // Read tilt and step physics on every display callback. The draw budget
+    // Read controls and step physics on every display callback. The draw budget
     // can stay at 30/60 even on a 90/120 Hz phone.
     const draw = lastMode !== mode || resetClock || now >= due - 1
-    if (!draw && (mode !== 'run' || prefs.steering !== 'Tilt')) return
+    if (!draw && mode !== 'run') return
     if (lastMode !== mode || resetClock) {
       last = now
       due = lastDraw = now
@@ -371,15 +346,7 @@ async function init() {
     const dt = clamp((now - lastDraw) / 1000, 0, 0.14)
     if (draw) lastDraw = now
     if (draw && mode === 'run') screenProfile.sample(dt)
-    const controls = input()
-    // Make brief digital taps precise while retaining full lock on a long hold.
-    const direction = Number(controls.right) - Number(controls.left)
-    heldFor = direction && direction === lastDirection ? heldFor + tick : 0
-    lastDirection = direction
-    controls.axis = direction * (0.48 + 0.52 * Math.min(1, heldFor / 0.24))
-    const roll = tilt.sample(tick)
-    if (!direction) controls.axis = roll
-    controls.tilt = !direction && tilt.connected
+    const controls = input(tick)
     t += tick
     if (mode === 'count') {
       let before = Math.ceil(count)
