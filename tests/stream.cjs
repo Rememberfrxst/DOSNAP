@@ -24,8 +24,25 @@ const assert = require('node:assert/strict')
       scene.add(new T.HemisphereLight(0xffeeee,0x927bbb,1.6))
       const sun=new T.DirectionalLight(0xffdbab,2.75)
       sun.position.set(42,24,16);scene.add(sun)
-      const fleet=await cars(scene)
       const spray=effects(scene,camera)
+      // Keep the entire plume inside the camera frustum for both renders.
+      camera.position.copy(trackPos(-18,0,7))
+      camera.lookAt(trackPos(12,0,.6))
+      const drift=new Race()
+      drift.drift=1
+      drift.v=60
+      drift.flying=false
+      for(let i=0;i<22;i++){
+        drift.s+=1.1
+        spray(drift,1/60,true)
+      }
+      renderer.render(scene,camera)
+      const smokeCalls=renderer.info.render.calls
+      const smokeCount=scene.children.find(o=>o.geometry?.attributes.cloud).geometry.instanceCount
+      spray(drift,1/60,false)
+      renderer.render(scene,camera)
+      const idleCalls=renderer.info.render.calls
+      const fleet=await cars(scene)
       let maxSections=0,checks=0,trimmed=0
       for(const level of [49,32,25,21,0]){
         setStage(level)
@@ -62,7 +79,7 @@ const assert = require('node:assert/strict')
         camera.lookAt(trackPos(r.s+5,2,1.4))
         draw(camera,r.s,r.time,480,r)
         renderer.render(scene,camera)
-        return {maxSections,checks,trimmed,takedowns:r.takedowns,rank:r.rank,spin:b.stun}
+        return {smokeCalls,smokeCount,idleCalls,maxSections,checks,trimmed,takedowns:r.takedowns,rank:r.rank,spin:b.stun}
       }
     }`,
         resolveDir: process.cwd(),
@@ -98,6 +115,9 @@ const assert = require('node:assert/strict')
     await page.addScriptTag({ content: code })
     const stats = await page.evaluate(() => window.testTrack())
     console.log(stats)
+    assert.ok(
+      stats.smokeCalls === 1 && stats.smokeCount >= 40 && stats.idleCalls === 0,
+    )
     assert.ok(stats.maxSections <= 7 && stats.checks > 230 && stats.trimmed > 0)
     assert.ok(stats.takedowns === 1 && stats.rank === 1 && stats.spin > 1)
     await page.screenshot({ path: 'test-output/takedown.png' })

@@ -18,6 +18,7 @@ const defaults = {
   effects: 83,
   mute: false,
   camera: 'Chase',
+  finishMove: 'Slide',
   map: 'Left',
   mapDetails: false,
   layout: {},
@@ -279,6 +280,10 @@ export function menu(actions) {
         choice('mapDetails', 'Map details', [
           [false, 'Route only'],
           [true, 'Route + rivals'],
+        ]) +
+        choice('finishMove', 'Finish move', [
+          ['Slide', 'Drift stop'],
+          ['Flip', 'Backflip'],
         ]) +
         choice('camera', 'Camera', [
           ['Chase', 'Chase'],

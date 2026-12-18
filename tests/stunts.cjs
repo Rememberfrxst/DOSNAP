@@ -32,6 +32,11 @@ const http = require('node:http')
   hop(){race.step(1.45,{gas:true});return race.lift},
   cross(){Object.assign(race,{s:finish-.5,x:0,v:76,time:44,angle:0,yaw:0,lift:0,flying:0,crash:0})},
   get results(){return prefs.records[0]},
+  get pose(){
+    const {v,s,x,yaw,steer,drift,lift,slide}=finishPose(race,finale,prefs.finishMove)
+    return {v,s,x,yaw,steer,drift,lift,slide}
+  },
+  clock,
   get id(){return stage.id}
  }
  `,
@@ -82,6 +87,27 @@ const http = require('node:http')
     await draw()
     await draw()
     await snap('approach')
+    assert.match(await page.innerText('#time'), /^00:03:\d{3}$/)
+    async function checkHud() {
+      const box = (id) => page.locator(id).boundingBox()
+      const speed = await box('.velocity'),
+        timer = await box('.stopwatch')
+      assert.ok(speed.x > page.viewportSize().width * 0.6 && speed.y < 50)
+      assert.ok(
+        timer.y >= speed.y + speed.height && timer.width === speed.width,
+      )
+      for (const id of [
+        '#routeMap',
+        '.tank',
+        '#pause',
+        '.stats',
+        '#objective',
+      ]) {
+        const b = await box(id)
+        assert.ok(b.x + b.width <= timer.x || b.y >= timer.y + timer.height, id)
+      }
+    }
+    await checkHud()
     assert.equal(await page.innerText('#pos'), '3')
     assert.equal(await page.isVisible('.opponents'), false)
     assert.equal(await page.isVisible('.mapLabel'), false)
@@ -112,10 +138,34 @@ const http = require('node:http')
     )
     await draw()
     for (let i = 0; i < 9; i++) await draw(130)
-    await snap('finish-flip')
+    const slide = await page.evaluate(() => drive.pose)
+    assert.ok(slide.slide && slide.drift && slide.lift === 0)
+    assert.ok(
+      slide.s > line.s &&
+        slide.v > 0 &&
+        slide.v < 76 &&
+        slide.yaw > 1 &&
+        slide.steer < 0,
+    )
+    assert.deepEqual(
+      await page.evaluate(() => [
+        drive.clock(59.9999),
+        drive.clock(60),
+        drive.clock(158.573),
+      ]),
+      ['00:59:999', '01:00:000', '02:38:573'],
+    )
+    await snap('finish-slide')
     for (let i = 0; i < 14; i++) await draw(135)
     assert.equal(await page.getAttribute('body', 'data-mode'), 'finish')
     assert.equal(await page.evaluate(() => drive.results.time), line.time)
+    const stopped = await page.evaluate(() => drive.pose)
+    assert.ok(
+      !stopped.drift &&
+        stopped.v === 0 &&
+        stopped.s > slide.s &&
+        stopped.s <= line.s + 74,
+    )
     await snap('results')
     await page.tap('#resume')
     assert.equal(await page.evaluate(() => drive.id), 1)
@@ -137,10 +187,16 @@ const http = require('node:http')
     await page.setViewportSize({ width: 640, height: 360 })
     await draw()
     await snap('map-compact')
+    await checkHud()
+    await page.setViewportSize({ width: 360, height: 740 })
+    await draw()
+    await snap('map-portrait')
+    await checkHud()
     await page.setViewportSize({ width: 820, height: 400 })
     await page.tap('#pause')
     await page.tap('#tune')
     await page.selectOption('[data-opt=mapDetails]', 'true')
+    await page.selectOption('[data-opt=finishMove]', 'Flip')
     await page.tap('#closePanel')
     await page.tap('#resume')
     await draw()
@@ -153,6 +209,10 @@ const http = require('node:http')
     assert.ok(await page.isVisible('#routeMap'))
     await page.evaluate(() => drive.cross())
     assert.equal((await draw()).mode, 'celebrate')
+    await draw()
+    for (let i = 0; i < 9; i++) await draw(130)
+    assert.ok(await page.evaluate(() => drive.pose.lift > 4))
+    await snap('finish-flip')
     await page.tap('#skip')
     assert.equal(await page.getAttribute('body', 'data-mode'), 'finish')
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -162,7 +222,7 @@ const http = require('node:http')
     assert.equal((await draw()).mode, 'finish')
     assert.deepEqual(errors, [])
     console.log(
-      'Live map, route toggle, takeoff, frozen timing, finish flip, results, progression, map settings, skip and reduced motion passed',
+      'Live map, route toggle, takeoff, frozen timing, drift stop, finish flip, results, progression, map settings, skip and reduced motion passed',
     )
   } finally {
     server.close()

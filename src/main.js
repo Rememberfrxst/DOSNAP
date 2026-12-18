@@ -53,7 +53,7 @@ function change(next) {
     $('impact').style.opacity = 0
     $('surge').style.opacity = 0
   }
-  sound.play(race, mode)
+  if (mode !== 'celebrate') sound.play(race, mode)
 }
 function start() {
   if (body.dataset.panel || mode === 'loading') return
@@ -79,13 +79,10 @@ function pause() {
   change('pause')
 }
 function clock(t) {
-  return (
-    Math.floor(t / 60) +
-    ':' +
-    (Math.floor(t) % 60).toString().padStart(2, '0') +
-    '.' +
-    String(Math.floor(t * 100) % 100).padStart(2, '0')
-  )
+  const ms = Math.floor(t * 1000 + 1e-6)
+  const minutes = String(Math.floor(ms / 60000)).padStart(2, '0')
+  const seconds = String(Math.floor(ms / 1000) % 60).padStart(2, '0')
+  return minutes + ':' + seconds + ':' + String(ms % 1000).padStart(3, '0')
 }
 function notice(r) {
   if (mode === 'count') return ''
@@ -180,6 +177,11 @@ function finishRace() {
 function skipFinish() {
   if (mode === 'celebrate') change('finish')
 }
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('button') || e.target.closest('#touch, #sound')) return
+  sound.open()
+  sound.click()
+})
 $('skip').onclick = skipFinish
 $('start').onclick = $('restart').onclick = start
 $('pause').onclick = pause
@@ -386,14 +388,7 @@ async function init() {
       $('count').textContent = Math.ceil(count)
       if (count <= 0) change('run')
     } else if (mode === 'celebrate') {
-      const before = finale
       finale = Math.min(duration, finale + tick)
-      if (before < 0.24 && finale >= 0.24)
-        sound.burst(410, 0.28, 0.7, false, 1260)
-      if (before < 2.11 && finale >= 2.11) {
-        sound.burst(155, 0.65, 0.4, false, 43)
-        sound.burst(1550, 0.23, 0.17, true)
-      }
     } else if (mode === 'run') {
       race.step(tick, controls)
       const gate = Math.floor((4 * race.s) / finish)
@@ -406,9 +401,9 @@ async function init() {
       if (race.s >= finish) finishRace()
     }
     if (!draw && mode === 'run') return
-    if (mode !== 'menu') sound.play(race, mode, controls)
     const show = mode === 'celebrate'
-    const pose = show ? finishPose(race, finale) : race
+    const pose = show ? finishPose(race, finale, prefs.finishMove) : race
+    if (mode !== 'menu') sound.play(pose, mode, show ? undefined : controls)
     const { s, x, v, boost, drift, charge, rank, time, hit, flash, vx } = pose
     const menu = mode === 'menu',
       portrait = cam.aspect <= 1
@@ -417,7 +412,7 @@ async function init() {
       pose,
       dt,
       true,
-      controls.brake || drift,
+      pose.braking || controls.brake || drift,
       0,
       prefs.paint[prefs.car] ?? undefined,
     )
@@ -533,7 +528,9 @@ async function init() {
             .padStart(3, '0'),
         )
         $('nitro').style.width = charge + '%'
-        $('bar').style.width = (1 - metres / (stage.km * 1000)) * 100 + '%'
+        const percent = clamp((1 - metres / (stage.km * 1000)) * 100, 0, 100)
+        hudText('percent', Math.floor(percent) + '%')
+        $('bar').style.width = percent + '%'
         $('health').style.width = race.integrity + '%'
         $('health').style.background =
           race.integrity < 40 ? '#ff5a32' : 'var(--acid)'
@@ -560,8 +557,8 @@ async function init() {
       }
     }
     cam.updateProjectionMatrix()
-    fx(race, dt, mode === 'run')
-    rubber(race, mode === 'run')
+    fx(pose, dt, mode === 'run' || show)
+    rubber(pose, mode === 'run' || show)
     scenery(cam, s, t, quality.distance, pose)
     renderer.render(scene, cam)
     if (show && finale >= duration) change('finish')

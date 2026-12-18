@@ -31,9 +31,17 @@
 <button class="model" id="currentCar"></button>
 </footer>
 <section id="hud">
-<div class="stats"><div><small id="posLabel">POS</small><strong id="pos">5</strong><em id="field"> / 5</em></div><div><small>TIME</small><strong id="time">0:00.00</strong></div></div>
-<div class="progress"><div id="bar"></div></div>
-<div id="objective"></div><div class="speed"><div id="gear"></div><div><strong id="speed">000</strong> KM/H</div><div class="tank"><div id="nitro"></div></div><small>NITRO</small></div>
+<div class="stats">
+<div><small id="posLabel">POS</small><strong id="pos">5</strong><em id="field"> / 5</em></div>
+<div><small>DIST.</small><strong id="percent">0%</strong></div>
+<div class="progress"><div id="bar"></div></div></div>
+<div class="tank" aria-label="Nitro"><div id="nitro"></div></div>
+<div id="objective"></div>
+<div class="speed">
+<div class="velocity"><small>KM/H</small><strong id="speed">000</strong></div>
+<div class="stopwatch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8.5"/><path stroke-linecap="round" d="M12 2v3M9 2h6M19 7l1.5-1.5M12 9v5l3 1.5"/></svg><strong id="time" aria-label="Race time">00:00:000</strong></div>
+<div id="gear"></div>
+</div>
 <div id="condition"><div id="items"></div><div class="bodybar"><div id="health"></div></div><div id="status"></div></div>
 <button id="routeMap" aria-label="Toggle live and full route map" aria-pressed="false">
 <div class="opponents"><span><b id="ahead">4</b> AHEAD</span><span><b id="behind">0</b> BACK</span></div>

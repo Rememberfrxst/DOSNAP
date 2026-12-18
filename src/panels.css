@@ -316,12 +316,6 @@ nav svg {
   border-radius: 3px;
   white-space: nowrap;
 }
-#gear {
-  font: 700 0.7em Barlow;
-  color: var(--acid);
-  letter-spacing: 0.08em;
-  margin-bottom: 6px;
-}
 #touch [data-key='gas'] {
   display: none;
 }
@@ -438,9 +432,6 @@ nav svg {
     top: 26%;
     font-size: 20px;
   }
-  #gear {
-    font-size: 10px;
-  }
   #overlay button {
     margin-top: 1vh;
   }
@@ -542,13 +533,6 @@ nav svg {
     bottom: calc(100% + 10px);
     left: 0;
   }
-  .swap .speed {
-    left: auto;
-    right: var(--pad);
-  }
-  .speed {
-    font-size: 14px;
-  }
 }
 @media (max-height: 340px) {
   #location {
@@ -586,10 +570,6 @@ body[data-panel] #overlay {
 body:has(#drawer:not([hidden])) {
   touch-action: pan-y;
 }
-#gear {
-  color: white;
-  text-shadow: 0 1px 4px #000;
-}
 #touch [data-key='gas'].active {
   color: #161525;
 }
@@ -616,16 +596,6 @@ body.manual #touch [data-key='gas'] {
   opacity: 0;
   transition: opacity 0.19s;
 }
-.progress:after {
-  content: '';
-  position: absolute;
-  inset: -2px 0;
-  background: repeating-linear-gradient(
-    to right,
-    transparent 0 calc(25% - 2px),
-    #fff 0 25%
-  );
-}
 #condition,
 #direction {
   position: absolute;
@@ -634,8 +604,8 @@ body.manual #touch [data-key='gas'] {
   text-shadow: 0 1px 4px #0b112e;
 }
 #condition {
-  top: 17%;
-  left: 4%;
+  top: calc(var(--hud-top) + var(--hud-height) + 6px);
+  left: var(--pad);
   white-space: pre;
   line-height: 1.65;
 }
@@ -672,7 +642,7 @@ body.manual #touch [data-key='gas'] {
 @media (pointer: coarse), (max-width: 810px) {
   #condition {
     left: var(--pad);
-    top: calc(var(--edge) + 50px);
+    top: calc(var(--hud-top) + var(--hud-height) + 5px);
     font-size: 10px;
   }
   #direction {
@@ -723,13 +693,6 @@ body.manual #touch [data-key='gas'] {
   }
   [data-key='boost'] {
     grid-area: boost;
-  }
-  .manual .speed {
-    top: calc(var(--edge) + 54px);
-    bottom: auto;
-  }
-  .manual.swap .speed {
-    right: var(--pad);
   }
   #notice {
     top: 27%;
@@ -974,9 +937,6 @@ nav svg {
     width: calc(var(--thumb) * var(--scale));
     height: calc(var(--thumb) * var(--scale));
   }
-  .manual .speed {
-    top: calc(var(--edge) + 48px);
-  }
 }
 @media (max-width: 360px) {
   .steerModes button {
@@ -1199,7 +1159,7 @@ nav svg {
     width: clamp(90px, 13.4vw, 108px);
   }
   [data-map='Right'] #routeMap {
-    right: calc(var(--pad) + max(119px, 30vh));
+    right: calc(var(--pad) + 3.06 * var(--dial) + 8px);
   }
   .swap[data-map='Left'] #routeMap {
     left: calc(var(--pad) + 106px);

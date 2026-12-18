@@ -1,4 +1,4 @@
-# DOSNAP · Redline Coast 7.0
+# DOSNAP · Redline Coast 8.0
 
 An offline arcade racer with seven original Blender cars, four rivals in each of 50 events across ten regions, touch and tilt steering, a live route map, 567 launch ramps, rival takedowns and collectible energy bottles.
 
@@ -8,11 +8,21 @@ An offline arcade racer with seven original Blender cars, four rivals in each of
 
 ## Start racing
 
-**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 6. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
+**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 7. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
 
 **Browser** users can open the downloaded HTML in a modern browser with WebGL 2, WebAssembly and hardware acceleration. If local HTML is restricted, run `python3 -m http.server 3000` in the project folder and visit `http://localhost:3000`.
 
-**Upgrading from 5.0 or 6.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. If you upgrade from 4.0, the old 24° full-lock setting moves to 15°. Other saved angles stay unchanged. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
+**Upgrading from 5.0, 6.0 or 7.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. If you upgrade from 4.0, the old 24° full-lock setting moves to 15°. Other saved angles stay unchanged. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
+
+### Speed, time and finish moves
+
+The top right shows speed in **km/h** and the race clock in **minutes, seconds and milliseconds**. The small readout underneath shows your gear and distance left. The top left tracks race position and percentage completed. The center strip shows nitro charge. Pause to mute or open Settings.
+
+Your time and position lock when you cross the line. The default **Drift stop** swings the car across the road with countersteer, locked rear wheels, skid marks and tyre smoke. Your approach speed sets the stopping distance. The camera moves around the car as the engine winds down.
+
+![Drift stop after the timing line](art/finish-slide.png)
+
+Select **Settings → Driving → Finish move → Backflip** for the [aerial finish](art/finish-flip.png). Tap **Skip** or press Android Back to go straight to the results. Devices that report a reduced motion preference skip the celebration automatically.
 
 ### Map and jumps
 
@@ -26,10 +36,6 @@ The default **Route only** view shows a single line over the road. White is the 
 Each level has 4 to 19 ramps. Hit the chevrons at speed to clear other cars. Faster approaches give more lift until the ramp reaches its launch limit. You can still steer in the air with reduced authority. Landing after more than 0.62 seconds in the air earns **50 points and 12 nitro**. Rivals can jump too.
 
 [Full route](art/route.png) · [Jump in progress](art/jump.png)
-
-Your position and time lock at the finish line. The car performs a 360° backflip with a moving camera and confetti. Tap **Skip** or press Android Back to go straight to the results. Devices that report a reduced motion preference skip the celebration automatically.
-
-![Finish flip](art/finish-flip.png)
 
 ### Choose your steering
 
@@ -77,7 +83,7 @@ Swipe to inspect a car, use the arrows to switch models and tap a swatch to repa
 | Iron V8 | Muscle fastback | Eight cylinders |
 | Nova R5 | Rally hatch | Five cylinders |
 
-Web Audio crossfades three recorded engine loops as the revs rise. Four synthesized cylinder patterns, ignition and collision samples, gear changes, passing cars, tyre slip, road noise, rain, boost and pickup tones complete the mix.
+Web Audio crossfades three recorded engine loops as revs rise and selects the firing pattern for the current car. The mix includes ignition, revs, gear changes, passing cars, wind, road noise, rain on a car bonnet, metal scrapes, crash glass, landings, crowd cheers and menu clicks. Nearby engines and wall scrapes pan left or right. Tyre squeal changes with grip and speed and drops out during jumps. Nitro combines a recorded swish with a rising tone. All 18 samples ship offline.
 
 ## Levels
 
@@ -126,14 +132,16 @@ The graphics button cycles mobile profiles. Resolution can drop dynamically to r
 
 The nearest cars use the original meshes. Rivals at 17 to 78 m use the same body shapes with simplified triangles and one draw call per car. More distant rivals use silhouettes. Sun shadows from roadside objects are projected onto the road when each section first loads. Night and rain skip that work.
 
+In the controlled drift test with 44 visible smoke particles, the effects pass fell from 45 draw calls in 7.0 to **one draw call** in 8.0. When the smoke clears, the batch uses zero draw calls. The audio mixer releases unused loops and stops the engine sources while paused.
+
 The same ten camera positions in Chromium at 820 × 400 with four rivals produced the following totals, one frame per region. The figures measure renderer work and texture counts. Frame rate and heat on physical phones can vary.
 
-| Metric | 6.0 | 7.0 |
-| --- | ---: | ---: |
-| Draw calls across ten frames | 1,183 | 872 |
-| Triangles across ten frames | 1,180,046 | 764,768 |
-| Peak textures in a frame | 23 | 25 |
-| Android APK | 5.83 MiB | 5.56 MiB |
+| Metric | 6.0 | 7.0 | 8.0 |
+| --- | ---: | ---: | ---: |
+| Draw calls across ten frames | 1,183 | 872 | 842 |
+| Triangles across ten frames | 1,180,046 | 764,768 | 764,768 |
+| Peak textures in a frame | 23 | 25 | 25 |
+| Android APK | 5.83 MiB | 5.56 MiB | 6.39 MiB |
 
 ## Development
 
@@ -146,14 +154,14 @@ Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run bui
 - `node tests/response.mjs /path/to/v4` compares simulated full tilt from sensor input to half the target turn rate. It runs all seven cars on dry, wet and snowy roads. At 60 Hz, the slowest run in Direct mode took one tick (16.7 ms), compared with 13 ticks (216.7 ms) in 4.0. These are simulation times. They exclude the physical sensor, OS scheduling, rendering and display latency.
 - `npm run scenery-test` checks road shadows in all levels and renders all ten regions at the camera positions in `tests/scenery.cjs`. Screenshots and `scenery.json` in `test-output/` record each view, draw calls, triangles and active textures.
 - `node art/sky.mjs /path/to/domes` bakes the five upper hemispheres from the 2K RGBE downloads named by asset ID with the .hdr extension. `node art/ridges.mjs` computes the distant mountain normal and depth map. Both use ImageMagick 7. `node art/firs.cjs` rebuilds the two seasonal tree variants with @napi-rs/canvas 0.1.100. The original asphalt and cliff JPEGs are compressed to WebP at quality 89 and 88 for the runtime.
-- `npm run stream-test` checks road coverage across five routes up to level 50, restarts, distance-based detail reduction, the seven-section cache limit and a rendered nitro takedown.
+- `npm run stream-test` checks road coverage across five routes up to level 50, restarts, distance-based detail reduction, the seven-section cache limit, smoke batching and a rendered nitro takedown.
 - `npm run district-test` checks WebGL rendering in four settings and migration from 4.0, including personal times, steering angles and stars.
 - The prebuilt street textures ship in `art/`. To regenerate them, install `@napi-rs/canvas@0.1.100` separately and run `node art/streets.cjs /path/to/photos` from the project root. The script lists the input files.
 - `node tests/benchmark.mjs /path/to/v4` compares the median time for 120,000 simulation steps on each version’s own first route. It does not measure graphics or phone FPS.
-- `npm run stunt-test` checks all 567 ramps, landing rewards, rival clearance and both map modes on all routes. A controlled WebGL run checks the map settings, time at the line, flip, skip, reduced motion and next level.
+- `npm run stunt-test` checks all 567 ramps, landing rewards, rival clearance and both map modes on all routes. A controlled WebGL run checks the map settings, the speedometer and timer layout, time at the line, drift and stop, flip, skip, reduced motion and next level.
 - `npm run mobile-test` checks manual launch, bottle collection, boost, simultaneous touch, steering slides, a wreck, rotation, pause and graphics budgets.
 - `npm run tour-test` checks the garage, stage selection, controls, layout editing and persistence. Screenshots go to `test-output/`.
-- `node tests/sound.cjs` renders all seven cars offline and checks signal levels and pause behavior.
+- `node tests/sound.cjs` renders all seven cars offline and checks peaks, stereo, pause, takeoff, landing, gear changes, crashes, the finish and loop cleanup.
 - `android/build.sh` builds and verifies `dist/Redline-Coast.apk`. Set `ANDROID_HOME` with SDK platform 35 and build tools 35.0.0 installed. Use JDK 17 or 21 and zip/unzip. Set `ECJ` to the Eclipse compiler JAR to use it instead of javac. The script creates an ignored local test key in `dist/`. Keep it private. Updating an installed APK requires the same signing key.
 
 ## Asset credits
@@ -163,6 +171,8 @@ Sky panoramas from Poly Haven are [CC0](https://polyhaven.com/license). The game
 Surface photos from Poly Haven are [CC0](https://polyhaven.com/license). The game uses [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Cliff Side](https://polyhaven.com/a/cliff_side), [Road Damaged Clean](https://polyhaven.com/a/road_damaged_clean), [Asphalt Snow](https://polyhaven.com/a/asphalt_snow), [Rock Face 03](https://polyhaven.com/a/rock_face_03) and [Red Bricks 04](https://polyhaven.com/a/red_bricks_04).
 
 The building and landscape textures also use Poly Haven’s [Clay Roof Tiles 02](https://polyhaven.com/a/clay_roof_tiles_02), [Concrete Pavement](https://polyhaven.com/a/concrete_pavement), [Leafy Grass](https://polyhaven.com/a/leafy_grass), [White Plaster 02](https://polyhaven.com/a/white_plaster_02) and [Weathered Plank Siding](https://polyhaven.com/a/weathered_plank_siding) under CC0.
+
+The [Freesound credits](art/audio/SOURCES.md) list the 13 CC0 clips added in 8.0, their creators, source links and cuts.
 
 Audio samples from OpenGameArt are [CC0](https://creativecommons.org/publicdomain/zero/1.0/) and converted to mono 24 kHz PCM for offline playback.
 

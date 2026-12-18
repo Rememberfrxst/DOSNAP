@@ -40,69 +40,121 @@ export function effects(scene, camera) {
     c.fillStyle = g
     c.fillRect(0, 0, 64, 64)
   })
-  const puffs = Array.from({ length: 48 }, () => {
-    const p = new T.Sprite(
-      new T.SpriteMaterial({
-        map: smoke,
-        transparent: true,
-        depthWrite: false,
-      }),
+  // Billboards in view space share one mesh and two small streaming buffers.
+  const capacity = 48
+  const geometry = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry())
+  const stream = () =>
+    new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(
+      T.DynamicDrawUsage,
     )
-    scene.add(p)
-    p.visible = false
-    return p
-  })
+  const cloud = stream(),
+    tint = stream()
+  geometry.setAttribute('cloud', cloud)
+  geometry.setAttribute('tint', tint)
+  const haze = new T.Mesh(
+    geometry,
+    new T.ShaderMaterial({
+      uniforms: { smoke: { value: smoke } },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+      attribute vec4 cloud;
+      attribute vec4 tint;
+      varying vec2 tex;
+      varying vec4 color;
+      void main(){
+        vec4 p = modelViewMatrix * vec4(cloud.xyz,1.);
+        p.xy += position.xy * cloud.w;
+        gl_Position = projectionMatrix * p;
+        tex = uv;
+        color = tint;
+      }`,
+      fragmentShader: `
+      uniform sampler2D smoke;
+      varying vec2 tex;
+      varying vec4 color;
+      void main(){
+        gl_FragColor = texture2D(smoke, tex) * color;
+        #include <colorspace_fragment>
+      }`,
+    }),
+  )
+  haze.frustumCulled = haze.visible = false
+  scene.add(haze)
+  const puffs = Array.from({ length: capacity }, () => ({
+    position: new T.Vector3(),
+    alpha: 0,
+  }))
+  const grey = new T.Color(0x645d65),
+    white = new T.Color(0xffffff)
+  const up = new T.Vector3(0, 1, 0)
   let cursor = 0,
     lastS = -1
+  function puff(origin, size, color, alpha) {
+    const p = puffs[cursor++ % capacity]
+    p.size = size
+    p.color = color
+    p.alpha = alpha
+    return p.position.copy(origin)
+  }
   return (race, dt, active) => {
-    particles(race, dt, active)
-    streaks.visible = active && (race.boost || race.flying)
-    streaks.position.z = -2.2 + Math.random() * 1.7
-    streaks.rotation.z = race.time * 0.47
-    streaks.material.opacity = 0.22 + 0.09 * Math.sin(race.time * 61)
-    for (const p of puffs)
-      if (p.visible) {
-        p.material.opacity -= dt * 1.55
-        p.scale.multiplyScalar(1 + dt * 5.4)
-        p.position.y += dt * 1.45
-        if (!active || p.material.opacity < 0) p.visible = false
-      }
-    if (active)
-      for (const b of race.bots) {
-        if (!b.stun || Math.abs(b.s - race.s) > 20) continue
-        const p = puffs[cursor++ % puffs.length]
-        p.visible = true
-        p.position.copy(trackPos(b.s, b.x, 0.55))
-        p.scale.setScalar(1.16 + Math.random() * 0.74)
-        p.material.color.set(0x645d65)
-        p.material.opacity = 0.77
-      }
-    if (
-      !active ||
-      !(
-        race.landing > 0.53 ||
+    particles(race, dt, active && !race.finale)
+    streaks.visible = active && !!(race.boost || race.flying)
+    if (streaks.visible) {
+      streaks.position.z = -2.2 + Math.random() * 1.7
+      streaks.rotation.z = race.time * 0.47
+      streaks.material.opacity = 0.22 + 0.09 * Math.sin(race.time * 61)
+    }
+    if (!active) {
+      if (haze.visible) for (const p of puffs) p.alpha = 0
+      lastS = -1
+      haze.visible = false
+      return
+    }
+    for (const b of race.bots) {
+      if (b.stun && Math.abs(b.s - race.s) < 20)
+        puff(trackPos(b.s, b.x, 0.55), 1.16 + Math.random() * 0.74, grey, 0.77)
+    }
+    const smoky =
+      !race.flying &&
+      (race.landing > 0.53 ||
         race.wall ||
         race.drift ||
         race.crash ||
         (race.braking && race.v > 28) ||
-        (race.integrity < 27 && race.v > 5)
-      ) ||
-      (!race.crash && Math.abs(lastS - race.s) < 1.06)
-    )
-      return
-    lastS = race.s
-    for (const side of [-1, 1]) {
-      const p = puffs[cursor++ % puffs.length]
-      const offset = new T.Vector3(side * 1.03, 0.19, 1.43)
-      offset.applyAxisAngle(new T.Vector3(0, 1, 0), heading(race.s) - race.yaw)
-      p.position.copy(trackPos(race.s, race.x)).add(offset)
-      p.visible = true
-      p.scale.setScalar(0.72 + Math.random() * 0.55)
-      p.material.color.set(
-        race.crash || race.integrity < 27 ? 0x504552 : 0xffffff,
-      )
-      p.material.opacity = race.crash ? 0.92 : 0.56
+        (race.integrity < 27 && race.v > 5))
+    if (
+      smoky &&
+      (race.crash || Math.abs(lastS - race.s) > (race.slide ? 0.32 : 1.06))
+    ) {
+      lastS = race.s
+      const origin = trackPos(race.s, race.x)
+      const yaw = heading(race.s) - race.yaw
+      for (let side = -1; side <= 1; side += 2) {
+        const p = puff(
+          origin,
+          0.75 + Math.random() * 0.52,
+          race.crash || race.integrity < 27 ? grey : white,
+          race.crash ? 0.92 : race.slide ? 0.76 : 0.56,
+        )
+        p.set(side * 1.03, 0.19, 1.43)
+          .applyAxisAngle(up, yaw)
+          .add(origin)
+      }
+    } else if (!haze.visible && !race.bots.some((b) => b.stun)) return
+    let count = 0
+    for (const p of puffs) {
+      if (p.alpha <= 0) continue
+      const { x, y, z } = p.position
+      cloud.setXYZW(count, x, y, z, p.size)
+      tint.setXYZW(count++, p.color.r, p.color.g, p.color.b, p.alpha)
+      p.alpha -= dt * (race.slide ? 1.16 : 1.55)
+      p.position.y += dt * 1.45
+      p.size += dt * 5.8
     }
+    geometry.instanceCount = count
+    haze.visible = count > 0
+    if (count) cloud.needsUpdate = tint.needsUpdate = true
   }
 }
 
@@ -135,23 +187,25 @@ export function trails(scene) {
       return
     }
     if (!cursor) geometry.setDrawRange(0, 0)
-    marks.visible = true
+    marks.visible = cursor > 0
     if (r.lift > 0.05 || !(r.drift || r.crash || (r.braking && r.v > 28))) {
       prev = null
       return
     }
     if (prev && r.s - prev.s < 0.42) return
+    const sin = Math.sin(r.yaw),
+      cos = Math.cos(r.yaw)
     const tyre = (side, edge) =>
       trackPos(
-        r.s - 1.4,
-        r.x - 1.4 * Math.sin(r.yaw) + side * 0.904 + edge * 0.104,
+        r.s - 1.4 * cos - side * 0.904 * sin,
+        r.x - 1.4 * sin + side * 0.904 * cos + edge * (r.slide ? 0.15 : 0.104),
         0.046,
       )
     const sample = {
       s: r.s,
       points: [tyre(-1, -1), tyre(-1, 1), tyre(1, -1), tyre(1, 1)],
     }
-    if (prev && r.s - prev.s < 5) {
+    if (prev && r.s - prev.s < (r.finale ? 12 : 5)) {
       for (let i of [0, 2]) {
         const a = prev.points[i],
           b = prev.points[i + 1],
@@ -160,6 +214,7 @@ export function trails(scene) {
         let j = (cursor++ % length) * 6
         for (const p of [a, b, c, c, b, d]) position.setXYZ(j++, p.x, p.y, p.z)
       }
+      marks.visible = true
       position.needsUpdate = true
       geometry.setDrawRange(0, Math.min(length, cursor) * 6)
     }
@@ -193,7 +248,9 @@ function spray(scene) {
     impacts,
     takedowns,
     picked
+  let emitted = false
   function emit(origin, number, colors, jet = false) {
+    emitted = true
     for (let i = 0; i < number; i++) {
       const p = particles[cursor++ % count],
         a = Math.random() * 2 * Math.PI,
@@ -273,6 +330,8 @@ function spray(scene) {
           true,
         )
     }
+    if (!mesh.count && !emitted) return
+    emitted = false
     let index = 0
     for (const p of particles) {
       if (p.age >= p.life) continue

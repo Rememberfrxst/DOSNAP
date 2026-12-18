@@ -277,10 +277,14 @@ export async function cars(scene) {
       for (let wheel of wheels) {
         wheel.position.y = 0.392 + jump * 0.82
         wheel.rotation.order = 'YXZ'
-        wheel.rotation.x -= (Math.sign(wheel.position.x) * (v * dt)) / 0.392
+        const front = wheel.name.endsWith('front')
+        const rolling =
+          state.slide && state.drift ? (front ? Math.cos(state.yaw) : 0) : 1
+        wheel.rotation.x -=
+          (Math.sign(wheel.position.x) * (v * dt * rolling)) / 0.392
         wheel.rotation.y =
           (wheel.position.x < 0 ? Math.PI : 0) -
-          (wheel.name.endsWith('front') ? (state.steer || 0) * 0.18 : 0)
+          (front ? (state.steer || 0) * 0.18 : 0)
       }
       for (let lamp of lights)
         lamp.material.opacity =

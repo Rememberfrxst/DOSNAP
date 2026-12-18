@@ -5,7 +5,52 @@ import { clamp, finish, heading } from './race.js'
 export const duration = 2.85
 const smooth = (u) => u * u * (3 - 2 * u)
 // Animate a standalone pose after the line. Never advance the scored simulation.
-export function finishPose(r, t) {
+const emptyField = []
+export function finishPose(r, t, move = 'Slide') {
+  const pose = move === 'Flip' ? flipPose(r, t) : slidePose(r, t)
+  pose.finale = true
+  pose.stage = r.stage
+  pose.car = r.car
+  pose.gear = r.gear
+  pose.bots = emptyField
+  pose.rpm = 940 + (r.rpm - 940) * clamp(pose.v / Math.max(1, r.v), 0, 1)
+  return pose
+}
+
+function slidePose(r, t) {
+  const side = r.x > 0 ? -1 : 1
+  const u = clamp(t / 2.5, 0, 1)
+  // Integrate the braking curve. The run-out fits inside the scenery past the line.
+  const power = Math.max(1.6, (r.v * 2.5) / 74 - 1)
+  const v = r.v * (1 - u) ** power
+  const range = (r.v * 2.5) / (power + 1)
+  const travel = range * (1 - (1 - u) ** (power + 1))
+  const slide = smooth(clamp((t - 0.08) / 1.72, 0, 1))
+  const swing = Math.sin(slide * Math.PI)
+  const grip = clamp(range / 22, 0, 1)
+  const yaw = r.yaw * (1 - slide) + side * grip * (slide * 1.38 + swing * 0.29)
+  const drift = t > 0.12 && v > 1
+  const target = side * 2.25
+  const x = r.x + (target - r.x) * grip * smooth(1 - (1 - u) ** 1.6)
+  return {
+    s: finish + travel,
+    x,
+    v,
+    yaw,
+    lift: 0,
+    spin: 0,
+    braking: true,
+    drift,
+    slide: true,
+    steer: -side * swing,
+    roll: side * swing * 0.068,
+    pitch: -0.042 * Math.sin(Math.PI * (1 - (1 - u) ** 3)),
+    slip: drift ? Math.sin(yaw) : 0,
+    time: r.time + t,
+    travel: r.travel + travel,
+  }
+}
+function flipPose(r, t) {
   const f = clamp((t - 0.24) / 1.87, 0, 1)
   const turn = smooth(f)
   const coast = clamp(t / duration, 0, 1)
@@ -31,7 +76,7 @@ export function finishPose(r, t) {
 export function finishCamera(camera, r, pose, t, portrait) {
   const side = r.x > 0 ? -1 : 1
   const f = smooth(clamp(t / duration, 0, 1))
-  const angle = 0.12 + f * 2.41
+  const angle = pose.slide ? 0.04 + 1.16 * f : 0.12 + f * 2.41
   const radius = (portrait ? 12.2 : 8.45) - 1.22 * f
   const yaw = heading(pose.s)
   const view = trackPos(pose.s, pose.x, 1.88 + 0.42 * pose.lift)
@@ -41,7 +86,9 @@ export function finishCamera(camera, r, pose, t, portrait) {
   camera.position.copy(view)
   camera.clearViewOffset()
   camera.fov = (portrait ? 66 : 52) - f * 11 + pose.lift * 0.64
-  camera.lookAt(trackPos(pose.s, pose.x, 1.42 + pose.lift))
+  camera.lookAt(
+    trackPos(pose.s, pose.x, (pose.slide ? 1.04 : 1.42) + pose.lift),
+  )
   camera.rotateZ(side * 0.075 * Math.sin(Math.PI * f))
 }
 

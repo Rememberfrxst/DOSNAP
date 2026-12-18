@@ -74,8 +74,9 @@ export function touchControls() {
   const active = new Map()
   const buttons = [...document.querySelectorAll('[data-key]')]
   function paint() {
+    const held = [...active.values()]
     for (const b of buttons)
-      b.classList.toggle('active', [...active.values()].includes(b.dataset.key))
+      b.classList.toggle('active', held.includes(b.dataset.key))
   }
   function drop(e) {
     if (active.delete(e.pointerId)) paint()

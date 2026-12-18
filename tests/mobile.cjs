@@ -52,7 +52,7 @@ const fs = require('node:fs')
     await page.waitForSelector('[data-mode=run]', { timeout: 70000 })
     await page.waitForTimeout(900)
     assert.equal(await page.innerText('#speed'), '000')
-    assert.equal(await page.innerText('#time'), '0:00.00')
+    assert.equal(await page.innerText('#time'), '00:00:000')
     await snap('grid')
     const client = await page.context().newCDPSession(page)
     const point = async (name, id) => {

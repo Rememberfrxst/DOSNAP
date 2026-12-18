@@ -161,10 +161,6 @@ header {
 [data-mode='menu'] footer {
   display: flex;
 }
-[data-mode='run'] .brand,
-[data-mode='count'] .brand {
-  visibility: hidden;
-}
 .loading,
 #count,
 #notice {
@@ -281,64 +277,174 @@ kbd {
   font: 700 0.45em Barlow;
   color: var(--acid);
 }
+/* Keep the speedometer, timer and race position clear of the driving controls. */
+body {
+  --hud-top: var(--edge, 4vh);
+  --hud-height: clamp(42px, 7.5vh, 72px);
+  --dial: clamp(33px, 8.75vh, 78px);
+}
+body:is([data-mode='run'], [data-mode='count']) header {
+  top: var(--hud-top);
+  right: auto;
+}
+body:is([data-mode='count'], [data-mode='run']) :is(.brand, #sound, #full) {
+  display: none;
+}
+body[data-mode='pause'] header {
+  z-index: 4;
+  left: auto;
+}
+body[data-mode='pause'] .brand {
+  display: none;
+}
+body[data-mode='run'] #pause {
+  border-radius: 3px;
+  height: var(--hud-height);
+  width: var(--hud-height);
+  background: #070c18bd;
+  backdrop-filter: none;
+}
 .stats,
 .speed,
-.progress {
+.tank {
   position: absolute;
-  text-shadow: 0 2px 8px #08061a99;
+  top: var(--hud-top);
 }
 .stats {
-  top: 5%;
-  left: 4%;
+  left: calc(var(--pad) + var(--hud-height) + 4px);
+  height: var(--hud-height);
+  min-width: calc(var(--hud-height) * 1.92);
+  color: white;
+  background: linear-gradient(90deg, #060a14dc, #0b0f1dae);
+  font: var(--big);
+  font-size: calc(var(--hud-height) * 0.38);
+  padding: 0.1em 0.36em;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+}
+.stats > div:not(.progress) {
   display: flex;
-  gap: 3vw;
+  align-items: center;
+}
+.stats > div:first-child {
+  border-bottom: 1px solid #ffffff50;
+}
+.stats small {
+  font-size: 0.82em;
+  color: #fffd;
+  margin-right: auto;
 }
 .stats strong {
-  font-size: clamp(24px, 5vh, 65px);
+  font-size: 1em;
+  min-width: 0;
 }
-.stats small,
-.speed small {
-  display: block;
-  color: var(--acid);
-  margin-bottom: 0.44em;
+.stats em {
+  color: #ffffffab;
+  font-size: 0.92em;
+}
+#pos {
+  color: #ffda54;
+  font-size: 1.2em;
 }
 .progress {
-  top: 7%;
-  left: 36%;
-  width: 28%;
-  height: 6px;
-  background: #13102270;
-  transform: skew(-18deg);
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  background: #0005;
 }
 #bar,
 #nitro {
-  background: var(--acid);
   height: 100%;
-  box-shadow: none;
+}
+#bar {
+  background: #ffdb5a;
 }
 .speed {
-  bottom: 6%;
-  right: 5%;
+  right: var(--pad);
+  width: 3.06em;
   text-align: right;
-  font-size: clamp(17px, 2.9vh, 36px);
+  font-size: var(--dial);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
-.speed strong {
-  font-size: 3.25em;
+.velocity {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 0.08em 0.16em 0.13em;
+  background: linear-gradient(90deg, transparent, #070b157a 34%, #060914da);
+  text-shadow: 0 0.04em 0.14em #0509159c;
 }
-.speed small {
-  font: 700 0.56em Barlow;
-  color: #73faff;
+.velocity small {
+  font-size: 0.315em;
+  margin: 0.35em 0.32em 0 0;
+}
+#speed {
+  font-size: 1em;
+  letter-spacing: -0.01em;
+}
+.stopwatch {
+  margin-top: 0.18em;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.29em;
+  font-size: 0.49em;
+  background: linear-gradient(110deg, #b60718, #ed1825 70%, #c30713);
+  text-shadow: 0 1px 2px #60000a66;
+  padding: 0.18em 0.24em 0.22em;
+  box-shadow: 0 2px 6px #30000c40;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+.stopwatch svg {
+  width: 1.04em;
+  height: 1.04em;
+  transform: skew(-8deg);
+}
+#gear {
+  font: 700 clamp(10px, calc(var(--dial) * 0.25), 16px) Barlow;
+  display: inline-block;
+  padding: 0.27em 0.37em;
+  background: linear-gradient(90deg, #1116286e, #060a15aa);
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+  vertical-align: top;
+  margin-top: 3px;
 }
 .tank {
-  background: #17182a99;
-  width: 8em;
-  height: 0.41em;
-  transform: skew(-18deg);
-  margin: 0.5em 0 0.3em;
+  width: 23%;
+  top: calc(var(--hud-top) + 0.9vh);
+  left: 38.5%;
+  height: clamp(9px, 1.95vh, 20px);
+  transform: skew(-20deg);
+  background: linear-gradient(90deg, #170e2b9e 68%, #9237aec4);
+  box-shadow:
+    inset 0 1px 2px #0a071369,
+    0 1px 3px #10102040;
 }
 #nitro {
-  background: #43f8ff;
-  box-shadow: 0 0 13px #43f8ff;
+  background: linear-gradient(#fff99b, #ffde26 40%, #ffb716);
+  box-shadow: 0 0 10px #ffdb436b;
+}
+#nitro::after {
+  content: '';
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, transparent 83%, #fff8ce);
+}
+@media (orientation: portrait), (max-width: 510px) {
+  body {
+    --dial: clamp(32px, 9vw, 46px);
+    --hud-height: clamp(42px, 10vw, 52px);
+  }
+  .tank {
+    left: var(--pad);
+    width: 42%;
+    top: calc(var(--hud-top) + var(--hud-height) + 10px);
+  }
 }
 #notice,
 #count {
@@ -407,11 +513,6 @@ kbd {
   }
   .model small {
     display: none;
-  }
-  .progress {
-    top: 14%;
-    left: 5%;
-    width: 90%;
   }
   #notice {
     top: 31%;
@@ -494,17 +595,6 @@ kbd {
   #quality svg {
     color: var(--acid);
   }
-  .stats {
-    left: var(--pad);
-    top: var(--edge);
-  }
-  .stats strong {
-    font-size: clamp(24px, 5.2vh, 40px);
-  }
-  .progress {
-    width: 27%;
-    left: 36.5%;
-  }
   #touch,
   #touch > div {
     display: flex;
@@ -564,17 +654,6 @@ kbd {
     background: #7afaff;
     border-color: #7afaff;
   }
-  .speed {
-    right: var(--pad);
-    bottom: calc(var(--bottom) + var(--thumb) + 12px);
-    font-size: clamp(13px, 3.2vh, 19px);
-  }
-  .speed strong {
-    font-size: 2.75em;
-  }
-  .speed small {
-    display: none;
-  }
   #overlay button {
     min-height: 43px;
   }
@@ -587,12 +666,6 @@ kbd {
   :root {
     --thumb: clamp(54px, 18vw, 88px);
   }
-  .progress {
-    left: var(--pad);
-    right: var(--pad);
-    width: auto;
-    top: calc(var(--edge) + 64px);
-  }
   .pedals {
     position: relative;
   }
@@ -600,12 +673,6 @@ kbd {
     position: absolute;
     right: 0;
     bottom: calc(100% + 10px);
-  }
-  .speed {
-    left: var(--pad);
-    right: auto;
-    text-align: left;
-    font-size: 16px;
   }
   .mobile {
     font-size: clamp(8px, 2.35vw, 12px);
