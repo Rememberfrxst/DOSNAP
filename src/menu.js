@@ -21,6 +21,7 @@ const defaults = {
   mute: false,
   camera: 'Chase',
   finishMove: 'Slide',
+  slowMo: true,
   map: 'Left',
   mapDetails: 'Racers',
   layout: {},
@@ -293,6 +294,10 @@ export function menu(actions) {
         choice('finishMove', 'Finish move', [
           ['Slide', 'Drift stop'],
           ['Flip', 'Backflip'],
+        ]) +
+        choice('slowMo', 'Crash slow motion', [
+          [true, 'On'],
+          [false, 'Off'],
         ]) +
         choice('camera', 'Camera', [
           ['Chase', 'Chase'],

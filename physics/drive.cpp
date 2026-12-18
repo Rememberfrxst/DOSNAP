@@ -25,11 +25,12 @@ struct Driver {
       impactFront, impacts, started, angle, rate, travel, coins, chain,
       lastKind, lastPickup, nearMiss, boostTime, braking, sector, cleanDistance,
       bestClean, wall, takedowns, koTimer, victim, nextItem, nextRamp, lift,
-      vertical, flying, incline, jumps, landing, airTime;
+      vertical, flying, incline, jumps, landing, airTime, slideTime;
 };
 struct Opponent {
-  double s, x, v, base, top, contact, offset, avoid, vx, yaw, spin, stun,
-      passed, mass, tumble, recovery, nextRamp, lift, vertical, flying, incline;
+  double s, x, v, base, top, contact, offset, vx, yaw, spin, stun, passed, mass,
+      tumble, recovery, nextRamp, lift, vertical, flying, incline, drive, grip,
+      goal, pace, think, draft, cooldown, boost, boostTime, braking;
 };
 struct Item {
   double s, x, kind, used;
@@ -143,7 +144,7 @@ static void impact(double force, double side, double front) {
     d.spin = side;
     d.v *= .46;
     d.boost = 0;
-    d.drift = 0;
+    d.drift = d.slideTime = 0;
     d.rate = 0;
   } else {
     d.angle = clamp(d.angle - side * force * .007, -.63, .63);
@@ -154,7 +155,7 @@ static void recover() {
   auto &d = driver;
   d.lift = d.vertical = d.flying = d.incline = d.airTime = d.landing = 0;
   d.v = d.vx = d.angle = d.steer = d.rate = d.yaw = d.spin = d.pitch = d.roll =
-      d.slip = 0;
+      d.slip = d.slideTime = 0;
   d.gear = 1;
   d.rpm = 940;
   d.accel = d.shift = d.boostTime = d.braking = d.wall = 0;
@@ -192,8 +193,18 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
     return;
   const double speed = d.v;
   d.steer = steering::rack(d.steer, steer, spec.mass, tilt, dt);
-  d.drift = !d.flying && hand && speed > 15 && !brake &&
-            (absval(d.steer) > .06 || absval(d.slip) > .05);
+  // Brake and steer to break rear traction. A tap carries momentum after
+  // release. Opposite lock, low speed and takeoff end the slide.
+  const bool counter = d.slip * d.steer < -.015;
+  if (d.flying || d.lift > .06 || speed < 10 || counter || nitro)
+    d.slideTime = 0;
+  else if (brake && speed > 15 && absval(d.steer) > .14)
+    d.slideTime = .39 + .24 * clamp(1.1 - grip, 0, .5);
+  else
+    d.slideTime = decay(d.slideTime, dt);
+  const bool sliding = d.slideTime > 0;
+  d.drift = sliding || (!d.flying && hand && speed > 15 && !brake &&
+                        (absval(d.steer) > .06 || absval(d.slip) > .05));
   if (d.charge >= 8)
     d.boostLocked = 0;
   d.boost = nitro && !d.wall && !brake && speed >= 5 && !d.boostLocked &&
@@ -224,7 +235,9 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
       (gas || d.boost) && !brake ? clamp(engine, 0, 18.2 * grip) : 0;
   double resist = (spec.drive * .59 - .26) * fraction * fraction + .26 +
                   9.81 * start.gradient;
-  resist += brake ? spec.brakes * grip : gas || d.boost ? 0 : 4.2;
+  resist += brake            ? spec.brakes * grip * (sliding ? .74 : 1)
+            : gas || d.boost ? 0
+                             : 4.2;
   d.accel = d.flying
                 ? (d.boost ? 10 : -1.5)
                 : traction + (d.boost ? 23 : 0) - resist - (d.drift ? 4.6 : 0);
@@ -238,19 +251,35 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
     d.boostLocked = 1;
   // Steering only comes from input. Stability alters yaw damping, not road
   // following.
-  const double maxRate = clamp(d.v * .104, 0, 1.26) / (1 + .011 * d.v);
+  // Aerodynamic load adds tyre grip at racing speed.
+  const double downforce = 1 + clamp(.000017 * d.v * d.v, 0, .22);
+  const double maxRate =
+      downforce * clamp(d.v * .104, 0, 1.26) / (1 + .011 * d.v);
   const double target = (d.flying ? .74 : 1) * d.steer * sensitivity * maxRate *
-                        grip * (d.drift ? 1.46 : 1) * (brake ? .79 : 1);
+                        grip *
+                        (sliding   ? 1.21
+                         : d.drift ? 1.31
+                         : brake   ? .79
+                                   : 1);
   d.rate = steering::turn(d.rate, target, grip, stability, tilt, d.drift, dt);
   if (!d.v)
     d.rate = 0;
   const double delta = d.rate * dt;
   d.angle = clamp(d.angle + delta, -1.23, 1.23);
-  const double slipTarget =
-      d.drift ? d.steer * .31 : d.rate * (1.1 - grip) * .085;
+  // Travel direction is distinct from chassis yaw. The rear steps out
+  // without sending the car backwards across its lane at drift entry.
+  const double rearGrip = clamp(1.18 - .21 * grip, .89, 1.09);
+  const double slipTarget = sliding ? clamp(d.steer * .53 * rearGrip, -.56, .56)
+                            : d.drift ? d.steer * .34
+                                      : d.rate * (1.1 - grip) * .085;
   d.slip = approach(d.slip, slipTarget,
-                    (d.drift ? 6 : 9 + 6 * stability) * grip, dt);
-  const double path = d.angle - d.slip;
+                    (counter   ? 20
+                     : sliding ? 9
+                     : d.drift ? 6
+                               : 9 + 6 * stability) *
+                        grip,
+                    dt);
+  const double path = d.angle;
   d.vx = sine(path) * d.v;
   const double ds = cosine(path) * d.v * dt * start.invArc;
   const double prev = d.s;
@@ -278,7 +307,7 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
   d.cleanDistance += d.v * dt;
   if (d.cleanDistance > d.bestClean)
     d.bestClean = d.cleanDistance;
-  if (d.drift && absval(d.slip) > .054 && !d.hit)
+  if (d.drift && absval(d.slip) > .054 && !d.hit && !d.wall && !d.flying)
     d.driftMetres += d.v * dt;
   // A rail blocks lateral speed but cannot steer the front wheels. Continued
   // contact dissipates energy as friction until the driver points away.
@@ -305,7 +334,7 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
       }
     }
   }
-  d.yaw = d.angle;
+  d.yaw = d.angle + d.slip;
 }
 // A committed ram carries the rival off its racing line. Damaged vehicles
 // have no collision volume until they have settled and can merge safely.
@@ -313,6 +342,7 @@ static void knockOut(Opponent &b, int index, const Contact &c) {
   auto &d = driver;
   const double dir = absval(b.x) > 6.2 ? -sign(b.x) : c.side;
   b.stun = 2.10;
+  b.boost = b.braking = b.think = 0;
   b.spin = dir;
   b.tumble = d.boost || c.severity > 21;
   b.vx = dir * (b.tumble ? 13 : 9);
@@ -340,10 +370,11 @@ static void spinOut(Opponent &b, double dt, double invArc) {
   b.yaw *= 1 - 5 * dt;
   if (!b.stun) {
     b.offset = b.x - b.base;
-    b.spin = b.vx = b.tumble = b.avoid = 0;
+    b.spin = b.vx = b.tumble = 0;
     b.recovery = .75;
   }
 }
+#include "rivals.hpp"
 static void opponentsStep(double dt, int count) {
   auto &d = driver;
   for (int i = 0; i < count; i++) {
@@ -357,27 +388,8 @@ static void opponentsStep(double dt, int count) {
       continue;
     }
     b.recovery = decay(b.recovery, dt);
-    const double ahead = at(b.s + 42).heading;
-    const double corner = absval(ahead - here.heading) * 32 / spec.surface;
-    const double pace = b.top + 2.6 * sine(.75 * d.time + i) - corner +
-                        clamp((d.s - b.s) * .14, -8, 10);
-    b.v += clamp(pace - b.v, -18 * dt, (11.7 + i * .57) * dt);
-    b.s += b.v * dt * here.invArc;
-    const double lane = b.base + sine(b.s * .014 + i) * .97;
-    double avoid = 0;
-    if (d.s > b.s && d.s - b.s < 10 + clamp(b.v - d.v, 0, 90) * 1.25 &&
-        absval(d.x - lane) < 2.6) {
-      avoid = sign(lane - d.x) * 3.2;
-      if (absval(lane + avoid) > 8.6)
-        avoid = -avoid;
-    }
-    b.avoid += clamp(avoid - b.avoid, -dt * 5, dt * 5);
-    b.offset += clamp(-b.offset * 1.5, -6, 6) * dt;
-    const double x = clamp(lane + b.avoid + b.offset, -8.83, 8.83);
-    b.vx = clamp((x - b.x) / dt, -9, 9);
-    b.x = x;
+    rivals::drive(b, i, count, here, dt);
     jump(b, dt, prev);
-    b.yaw = clamp(b.vx / (10 + b.v), -.23, .23);
     for (int j = 0; j < i; j++) {
       auto &a = bots[j];
       if (a.stun || a.recovery || b.recovery || absval(a.lift - b.lift) > 1.3)
@@ -424,12 +436,14 @@ static void opponentsStep(double dt, int count) {
     } else {
       const double nx =
           clamp(d.x - side * (contact.depth * contact.share + .02), -9.2, 9.2);
-      b.offset += side * (contact.depth - absval(nx - d.x) + .02);
+      const double push = side * (contact.depth - absval(nx - d.x) + .02);
+      b.offset += push;
+      b.x = clamp(b.x + push, -8.83, 8.83);
       d.x = nx;
       d.angle = -side * clamp(strength / (d.v + 4) * .58, .06, .35);
     }
     impact(strength, side, contact.front);
-    d.yaw = d.angle;
+    d.yaw = d.angle + d.slip;
     b.contact = .45;
   }
   d.rank = 1;

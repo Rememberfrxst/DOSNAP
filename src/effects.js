@@ -125,7 +125,8 @@ export function effects(scene, camera) {
         (race.integrity < 27 && race.v > 5))
     if (
       smoky &&
-      (race.crash || Math.abs(lastS - race.s) > (race.slide ? 0.32 : 1.06))
+      (race.crash ||
+        Math.abs(lastS - race.s) > (race.slide || race.slideTime ? 0.32 : 1.06))
     ) {
       lastS = race.s
       const origin = trackPos(race.s, race.x)
@@ -135,7 +136,7 @@ export function effects(scene, camera) {
           origin,
           0.75 + Math.random() * 0.52,
           race.crash || race.integrity < 27 ? grey : white,
-          race.crash ? 0.92 : race.slide ? 0.76 : 0.56,
+          race.crash ? 0.92 : race.slide || race.slideTime ? 0.76 : 0.56,
         )
         p.set(side * 1.03, 0.19, 1.43)
           .applyAxisAngle(up, yaw)
@@ -249,7 +250,7 @@ function spray(scene) {
     takedowns,
     picked
   let emitted = false
-  function emit(origin, number, colors, jet = false) {
+  function emit(origin, number, colors, jet = false, carry = 0, yaw = 0) {
     emitted = true
     for (let i = 0; i < number; i++) {
       const p = particles[cursor++ % count],
@@ -258,10 +259,16 @@ function spray(scene) {
       p.p.copy(origin)
       p.v.set(Math.sin(a) * speed, Math.random() * 9, Math.cos(a) * speed + 2)
       if (jet) p.v.multiplyScalar(0.15)
+      if (carry) {
+        // Wreck debris inherits part of the car's velocity before drag.
+        const speed = carry * (0.38 + Math.random() * 0.58)
+        p.v.x -= Math.sin(yaw) * speed
+        p.v.z -= Math.cos(yaw) * speed
+      }
       p.color.set(colors[i % colors.length])
       p.age = 0
       p.life = jet ? 0.17 + 0.08 * Math.random() : 0.35 + 0.7 * Math.random()
-      p.size = jet ? 0.067 : i % 4 === 0 ? 0.107 : 0.036
+      p.size = jet || i % 4 === 0 ? 0.067 : 0.024
       p.jet = jet
     }
   }
@@ -287,6 +294,9 @@ function spray(scene) {
         trackPos(b.s, b.x, 1.1),
         90,
         [0xffd57a, 0xff5718, 0xffffff, 0x38323c, 0x454656],
+        false,
+        b.v,
+        heading(b.s),
       )
     }
     for (const bot of r.bots)

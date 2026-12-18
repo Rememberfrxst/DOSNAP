@@ -88,7 +88,16 @@ def wheel(kind):
     turn([(.094,.001),(.094,.239),(.096,.246),(.096,.088)],'alloy')
     turn([(.13,.002),(.147,.069),(.157,.071),(.165,.052),(.165,.001)],'black')
     turn([(.164,.028),(.168,.034),(.162,.038)],'alloy')
-    box((.111,-.197,.01),(.041,.082,.21),'brake',.019)
+    # Cross-drilled rotor faces, with a fixed caliper on the chassis.
+    holes=[]
+    for r,phase in [(.182,0),(.218,.087)]:
+        for j in range(18):
+            a=j*pi/9+phase
+            holes.extend([(.097,r*cos(a)+.009*cos(k*pi/3),r*sin(a)+.009*sin(k*pi/3)) for k in range(6)])
+    mesh(holes,[tuple(range(i,i+6)) for i in range(0,len(holes),6)],'black')
+    for x in [-.072,-.022,.022,.072]:
+        turn([(x-.006,.389),(x,.391),(x+.006,.389)],'black')
+    turn([(.155,.273),(.16,.28),(.158,.288)],'black')
     n=[5,10,6,7,9,5,12][kind]
     for i in range(n):
         a=i*2*pi/n
@@ -114,7 +123,7 @@ def make(kind,name):
     end=[.2,.26,.36,.295,.46,.063,.4][kind]
     width=[.994,1.01,1.045,1.025,1.044,1.072,.983][kind]
     def w(y):
-        return width-.044+.061*exp(-((abs(y)-base)/.55)**2)-.093*max(0,(abs(y)-1.98)/.34)**2
+        return width-.053+(.085 if y<0 else .075)*exp(-((abs(y)-base)/.585)**2)-.093*max(0,(abs(y)-1.98)/.34)**2
     def top(y):
         return interp(y,[(-2.31,shoulder-.132),(-2.258,shoulder-.042),(-2.07,shoulder),(-1.65,shoulder+.009),(-.43,shoulder-.011),(.82,shoulder-.043),(1.45,shoulder-.07),(2.09,shoulder-.148),(2.246,shoulder-.211),(2.31,shoulder-.315)])
     def arch(y):
@@ -126,12 +135,36 @@ def make(kind,name):
         h=top(y)
         a=arch(y)
         flare=exp(-((abs(y)-base)/.52)**2)
-        crown=max(h-.03+flare*.047,a+.053)
+        crown=max(h-.035+flare*(.089 if y<0 else .064),a+.056)
         x=w(y)
         side=[(.745,a-.022),(x-.046,a),(x-.009,a+.018),(x-.004,a+.064*(crown-a)),(x-.026,a+.28*(crown-a)),(x-.024,a+.45*(crown-a)),(x-.003,a+.72*(crown-a)),(x+.002,a+.74*(crown-a)),(x-.002,a+.805*(crown-a)),(x-.015,a+.925*(crown-a)),(x-.047,crown-.011),(x-.112,crown),(.742,h+.004),(.63,h+.001),(.61,h-.011),(.48,h-.006),(.26,h+.006)]
+        # Form a waist above the rocker, broad rear haunches and two ridges
+        # that taper from the A pillars towards the front grille.
+        waist=exp(-((y+.19)/.72)**2)
+        for k in [4,5]:
+            side[k]=(side[k][0]-.041*waist,side[k][1])
+        hood=max(0,min(1,(y-.84)/.41,(2.24-y)/.27))
+        crease=(2.25-y)*.147
+        for k,u,v in [(13,.45,.02),(14,.42,.003),(15,.336,-.009)]:
+            a1,z1=side[k]
+            side[k]=(a1+hood*(u+crease-a1),z1+hood*v)
         rows.append([(i,y,z) for i,z in side]+[(-i,y,z) for i,z in reversed(side)])
     loft(rows,'paint')
     box((0,0,.247),(1.59,4.39,.254),'black',.036)
+    # Undertray, suspension links, heat shields and exhaust routing are
+    # exposed when the car rolls. Use the existing chassis draw batches.
+    box((0,0,.114),(.63,3.58,.029),'carbon',0)
+    for axle in [-base,base]:
+        box((0,axle,.141),(.66,.47,.124),'carbon',.031)
+        for s in [-1,1]:
+            for j in [-1,1]:
+                strip([(s*.328,axle+j*.27,.089),(s*.792,axle,.175)],.029,'alloy')
+    for s in [-1,1]:
+        box((s*.574,0,.111),(.314,1.93,.038),'carbon',.012)
+        box((s*.24,-.558,.102),(.166,.578,.092),'carbon',.037)
+        strip([(s*x,y,z) for x,y,z in [(.668,-2.26,.29),(.398,-1.9,.102),(.24,-1.17,.082),(.24,-.286,.083),(.125,.19,.082),(.125,1.15,.084),(.309,1.55,.102)]],.037,'alloy',8)
+        for j in range(-1,2):
+            box((s*.564,j*.69,.087),(.418,.04,.029),'black',0)
     # Roof, B pillars and glass canopy
     def canopy(y):
         t=max(0,min(1,(y-rear)/(apex-rear),(front-y)/(front-end)))
@@ -153,6 +186,19 @@ def make(kind,name):
         side=[(.699,h-.04),(.688,h+.006),(.59,h+.019),(.32,h+.035)]
         rows.append([(u,y,v) for u,v in side]+[(-u,y,v) for u,v in reversed(side)])
     loft(rows,'carbon' if kind in (0,2,4) else 'paint')
+    # Third stop lamp, recessed rear glass border and fine heating elements.
+    if kind not in (2,4):
+        y=apex-(apex-rear)*.084
+        h=canopy(y)[0]
+        box((0,y,h+.026),(.49,.049,.026),'black',.008)
+        box((0,y-.021,h+.031),(.421,.019,.015),'led',.005)
+        for i in range(1,7):
+            y=rear+(apex-rear)*(.14+.104*i)
+            h,x=canopy(y)
+            strip([(u,y,h+z) for u,z in [(-.59,.009),(-.29,.024),(.29,.024),(.59,.009)]],.0018,'carbon',4)
+    for y in [front-.026]+([rear+.036] if kind!=4 else []):
+        h,x=canopy(y)
+        strip([(u,y,h+z) for u,z in [(-.829,-.007),(-.52,.01),(-.29,.022),(.29,.022),(.52,.01),(.829,-.007)]],.011,'black')
     # Cabin, bucket seats, steering column and dashboard. The helmet and wheel
     # are articulated under the player chassis at runtime.
     box((0,-.148,shoulder+.023),(1.552,1.347,.073),'black',.032)
@@ -201,15 +247,23 @@ def make(kind,name):
             strip([(s*.57,-1.69,roof),(s*.57,-1.46,roof+.073),(s*.57,.1,roof+.078),(s*.57,.29,roof)],.019,'alloy')
         for center in [-base,base]:
             strip([(s*(w(y)+.004),y,arch(y)+.01) for y in ys if abs(y-center)<.463],.016,'carbon' if kind==3 else 'paint')
+            box((s*(width-.015),center-.197,.402),(.041,.082,.21),'brake',.019)
+        # Fender shut line, skirt crease and the lower brake cooling duct.
+        strip([(s*(w(y)-.021),y,top(y)-.094) for y in ys if 1.85<y<2.23],.004,'carbon')
+        strip([(s*(w(y)-.003),y,.197+.061*(y-.33)**2) for y in [-.881,-.71,-.46,-.12,.27,.59,.85]],.011,'carbon')
+        for j in range(3):
+            y=.579+.076*j
+            box((s*(w(y)-.025),y,.526+.019*j),(.026,.035,.164),'black',.009,(-.39,0,0))
         box((s*.931,0,.153),(.152,2*base-.62,.112),'carbon',.034)
         strip([(s*.993,-.985,.175),(s*.997,.55,.158),(s*1.002,.963,.216)],.016,'paint')
         for y in ([-.85,-.18,.835] if kind in (1,3) else [-.798,.839]):
-            strip([(s*(w(y)-dx),y+off,z) for dx,off,z in [(0,0,top(y)-.058),(-.003,0,.78),(.014,.015,.57),(.014,.026,.31),(0,.048,.19)]],.006,'black')
+            strip([(s*(w(y)-dx),y+off,z) for dx,off,z in [(0,0,top(y)-.058),(-.003,0,.78),(.034,.015,.57),(.032,.026,.31),(0,.048,.19)]],.006,'black')
         for y in ([-.68,-.053] if kind in (1,3) else [-.652]):
             box((s*w(y),y,shoulder-.237),(.023,.162,.029),'carbon',.012)
         strip([(s*.839,.625,shoulder),(s*.979,.558,shoulder+.09)],.028,'black')
         box((s*1.039,.554,shoulder+.122),(.229,.14,.107),'paint' if kind!=1 else 'alloy',.049)
         box((s*1.041,.482,shoulder+.124),(.179,.01,.065),'glass',.013)
+        strip([(s*.993,.62,shoulder+.115),(s*1.094,.616,shoulder+.115),(s*1.139,.578,shoulder+.115)],.007,'white')
         if kind==2:
             strip([(s*.977,-.663,.309),(s*.984,-.575,.606),(s*.968,-.268,.706)],.069,'black')
         # Front bumper, radiator and running lights
@@ -218,6 +272,10 @@ def make(kind,name):
         strip([(s*.474,2.339,z+.021),(s*.535,2.345,z-.021),(s*.821,2.335,z+.012),(s*.874,2.275,z+.056)],.016,'white')
         for j in range(2): box((s*(.595+.123*j),2.34,z+.031),(.075,.018,.025),'white')
         box((s*.704,2.295,.36),(.316,.089,.187),'black',.047)
+        for j in range(3):
+            box((s*.704,2.34,.308+.052*j),(.25,.022,.014),'carbon',.004)
+        strip([(s*.51,2.351,.224),(s*.878,2.339,.228),(s*.964,2.164,.238)],.016,'paint')
+        strip([(s*(.32+(2.28-y)*.176),y,top(y)+.002) for y in ys if front<y<2.26],.005,'carbon')
         if kind==0:
             box((s*.217,2.305,.477),(.382,.084,.395),'black',.084)
             for j in range(6):box((s*(.08+j*.054),2.354,.475),(.015,.023,.302),'carbon',0)
@@ -234,7 +292,14 @@ def make(kind,name):
         else:
             for j in range(7): box((s*(.477+.059*j),-2.353,h),(.035,.019,.075),'led',.003,(0,.39*s,0))
         strip([(s*.853,-2.339,h+.03),(s*.907,-2.242,h+.031),(s*(w(-2.07)+.002),-2.07,h+.076)],.013,'led')
-        box((s*.793,-2.31,.474),(.225,.052,.045),'tint')
+        # Recessed heat extractor, horizontal vanes and a bumper reflector.
+        box((s*.792,-2.309,.556),(.205,.059,.182),'black',.029)
+        for j in range(3):
+            box((s*.792,-2.343,.509+.044*j),(.18,.021,.013),'carbon',.004,(-.24,0,0))
+        box((s*.793,-2.329,.457),(.219,.051,.037),'tint')
+        box((s*.793,-2.357,.458),(.166,.01,.015),'led',.004)
+        strip([(s*.371,-2.312,.439),(s*.494,-2.329,.386),(s*.65,-2.366,.418),(s*.886,-2.35,.424),(s*.956,-2.212,.404)],.019,'paint')
+        strip([(s*.28,-2.321,shoulder-.119),(s*.633,-2.323,shoulder-.115),(s*.862,-2.292,shoulder-.108),(s*.94,-2.148,shoulder-.076)],.011,'carbon')
         strip([(s*.716,-2.315,h-.069),(s*.693,-2.316,.645),(s*.562,-2.315,.449),(s*.495,-2.315,.434),(0,-2.315,.434)],.006,'black')
         strip([(s*.685,-2.322,.42),(s*.744,-2.323,.413),(s*.901,-2.318,.408)],.014,'carbon')
         box((s*.71,-2.315,.31),(.508,.131,.218),'black',.052)
@@ -251,6 +316,13 @@ def make(kind,name):
     if kind in (1,3):box((0,-2.345,shoulder-.148),(1.696,.022,.025),'led')
     box((0,2.216,.155),(1.92,.321,.075),'carbon',.034)
     box((0,-2.25,.244),(1.927,.223,.22),'carbon',.062)
+    box((0,-2.329,.312),(.939,.091,.121),'black',.029)
+    for j in range(-9,10):
+        box((j*.045,-2.378,.311),(.014,.017,.076),'carbon',0,(0,.3,0))
+    box((0,-2.378,.309),(.172,.019,.051),'tint')
+    for j in range(-2,3):box((j*.026,-2.39,.309),(.013,.006,.031),'led',0)
+    for s in [-1,1]:
+        box((s*.176,-2.369,.642),(.068,.031,.012),'white',.004)
     box((0,-2.331,.54),(.604,.055,.191),'black',.022)
     box((0,-2.363,.54),(.549,.019,.149),'alloy',.01)
     for i in range(3):box(((i-1)*.037,-2.323,shoulder-.212),(.023,.023,.068),'alloy',.006,(0,.3,0))
@@ -259,7 +331,11 @@ def make(kind,name):
         box((0,-2.08,1.136),(2.12,.284,.054),'carbon',.026,(-.11,0,0))
         for i in range(6):box((0,-1.73+.124*i,canopy(-1.73+.124*i)[0]+.045),(1.27,.05,.036),'black')
     elif kind==3: box((0,-1.769,roof+.024),(1.52,.25,.042),'black')
-    elif kind in (0,1): strip([(x,-2.226+.077*x*x,shoulder-.002+.023*x*x) for x in [-.885,-.77,0,.77,.885]],.031,'carbon')
+    elif kind in (0,1):
+        # A curved integrated deck lip, following the boot instead of a bar.
+        for mat,offset in [('paint',0),('carbon',.021)]:
+            loft([[(x,-2.21+.083*x*x+y,shoulder+offset+.041*x*x+z) for y,z in [(-.069,.004),(-.073,.029),(-.029,.032),(.097,-.01),(.093,-.037)]]
+                 for x in [-.862,-.816,-.686,-.38,0,.38,.686,.816,.862]],mat)
     body=join('body')
     if kind==6:
         # Short rear overhang for the compact hatch.

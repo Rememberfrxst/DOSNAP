@@ -32,7 +32,8 @@ function bind(obj, view, names) {
 }
 function sampleCourse(course) {
   if (!roadCache.has(course)) {
-    const count = Math.ceil(course.length / 2) + 32
+    // Two 80 m previews plus an interpolation sample past the finish.
+    const count = Math.ceil(course.length / 2) + 82
     const road = new Float64Array(count * 3)
     for (let i = 0; i < count; i++) {
       const s = i * 2,
@@ -80,19 +81,19 @@ export class Race {
     this.rpm = 920
     this.integrity = 100
     this.charge = 45
-    this.bots = [-6, 3, 6, -3].map((x, i) =>
-      Object.assign(record(wasm.opponents(), fields.Opponent, i), {
+    this.bots = [-6, 3, 6, -3].map((x, i) => {
+      const rival = models[(car + 1 + i) % models.length]
+      return Object.assign(record(wasm.opponents(), fields.Opponent, i), {
         s: 11 + i * 10,
         x,
         base: x,
-        top:
-          (stage.id === 0 ? 42 : 51) +
-          i * 3.35 +
-          stage.zone * 1.65 +
-          (stage.kind === 4 ? 3 : 0),
-        mass: models[(car + 1 + i) % models.length].mass,
-      }),
-    )
+        goal: x,
+        top: rival.top,
+        mass: rival.mass,
+        drive: rival.drive,
+        grip: rival.grip,
+      })
+    })
     const gap = stage.kind === 3 ? 96 : 128
     const length = Math.floor((finish - 113) / gap) + 1
     if (length > wasm.itemCapacity())

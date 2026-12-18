@@ -213,7 +213,7 @@ export class Sound {
   beep(hz, len = 0.22) {
     this.burst(hz, 0.21, len, hz, this.effects)
   }
-  play(r, mode, controls = {}) {
+  play(r, mode, controls = {}, slowdown = 0) {
     if (!this.ctx) return
     const t = this.ctx.currentTime
     const count = mode === 'count',
@@ -240,7 +240,9 @@ export class Sound {
       this.passTime = -1
       this.gear = 1
     }
-    const rpm = count ? 1300 + 1800 * Math.max(0, Math.sin(t * 7)) : r.rpm
+    const rpm = count
+      ? 1300 + 1800 * Math.max(0, Math.sin(t * 7))
+      : r.rpm * (1 - 0.42 * slowdown)
     const load = controls.gas || r.boost || count
     const speed = Math.min(r.v / 100, 1.15)
     this.set(this.engine.gain, r.shift ? 0.18 : load ? 0.49 : 0.245)

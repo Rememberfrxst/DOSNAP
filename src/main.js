@@ -1,3 +1,4 @@
+import { ImpactClock } from './impact.js'
 import { daylight } from './daylight.js'
 import { finishPose, finishCamera, confetti, duration } from './finish.js'
 import { createMap } from './route-map.js'
@@ -11,11 +12,13 @@ import * as T from 'three'
 import { Race, finish, clamp, heading, grade, setStage, stage } from './race.js'
 import { world, trackPos, disposeTrack } from './world.js'
 import { effects, trails } from './effects.js'
-import { cars } from './cars.js'
+import { cars, reflectSky } from './cars.js'
 import { initBottles } from './bottles.js'
 
 const $ = (id) => document.getElementById(id),
   body = document.body
+const impactClock = new ImpactClock()
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let resetClock = false,
   finale = 0
 setStage(prefs.id)
@@ -45,6 +48,7 @@ function select(id) {
   save()
 }
 function change(next) {
+  if (next !== 'run' && next !== 'pause') impactClock.reset()
   resetClock = true
   mode = body.dataset.mode = next
   tilt.sync()
@@ -104,6 +108,7 @@ function notice(r) {
           ? 'HOLD GAS'
           : 'ACCELERATE')
     )
+  if (r.slideTime) return 'BRAKE DRIFT'
   if (r.flash)
     return (
       ['NITRO', 'SUPER NITRO', 'REPAIR'][r.lastKind] +
@@ -170,11 +175,7 @@ function finishRace() {
   finale = 0
   $('crossing').textContent =
     'P' + race.rank + ' / 5    •    ' + clock(race.time)
-  change(
-    matchMedia('(prefers-reduced-motion: reduce)').matches
-      ? 'finish'
-      : 'celebrate',
-  )
+  change(reducedMotion.matches ? 'finish' : 'celebrate')
   sound.beep(clear ? 880 : 240, 0.65)
 }
 function skipFinish() {
@@ -281,7 +282,10 @@ async function init() {
     if (track) disposeTrack(track)
     track = new T.Group()
     scene.add(track)
-    scenery = world(track)
+    const current = track
+    scenery = world(track, (image, offset) => {
+      if (current === track) reflectSky(scene, image, stage, offset)
+    })
     scene.fog = track.fog
     daylight(stage).illuminate(sun, ambient, rim)
   }
@@ -312,6 +316,7 @@ async function init() {
     due = 0,
     lastMode = '',
     lastDraw = 0,
+    pendingTime = 0,
     lastHud = -1
   // Reset the scheduler when returning from a suspended frame.
   addEventListener('focus', () => {
@@ -334,6 +339,7 @@ async function init() {
     const draw = lastMode !== mode || resetClock || now >= due - 1
     if (!draw && mode !== 'run') return
     if (lastMode !== mode || resetClock) {
+      pendingTime = 0
       last = now
       due = lastDraw = now
       lastMode = mode
@@ -341,12 +347,18 @@ async function init() {
     }
     const period = 1000 / fps
     if (draw) due = Math.max(due + period, now + period * 0.5)
-    const tick = clamp((now - last) / 1000, 0, 0.14)
+    const elapsed = clamp((now - last) / 1000, 0, 0.14)
     last = now
-    const dt = clamp((now - lastDraw) / 1000, 0, 0.14)
+    if (draw && mode === 'run')
+      screenProfile.sample(clamp((now - lastDraw) / 1000, 0, 0.14))
     if (draw) lastDraw = now
-    if (draw && mode === 'run') screenProfile.sample(dt)
-    const controls = input(tick)
+    const controls = input(elapsed)
+    const cinematic = prefs.slowMo && !reducedMotion.matches
+    if (!cinematic) impactClock.reset()
+    const tick = mode === 'run' ? impactClock.step(elapsed) : elapsed
+    pendingTime += tick
+    const dt = Math.min(0.14, pendingTime)
+    if (draw) pendingTime = 0
     t += tick
     if (mode === 'count') {
       let before = Math.ceil(count)
@@ -357,7 +369,10 @@ async function init() {
     } else if (mode === 'celebrate') {
       finale = Math.min(duration, finale + tick)
     } else if (mode === 'run') {
+      const before = race.takedowns
       race.step(tick, controls)
+      if (race.crash) impactClock.reset()
+      else if (cinematic && race.takedowns > before) impactClock.start()
       const gate = Math.floor((4 * race.s) / finish)
       if (gate > race.sector && gate < 4) {
         race.sector = gate
@@ -370,7 +385,8 @@ async function init() {
     if (!draw && mode === 'run') return
     const show = mode === 'celebrate'
     const pose = show ? finishPose(race, finale, prefs.finishMove) : race
-    if (mode !== 'menu') sound.play(pose, mode, show ? undefined : controls)
+    if (mode !== 'menu')
+      sound.play(pose, mode, show ? undefined : controls, impactClock.strength)
     const { s, x, v, boost, drift, charge, rank, time, hit, flash, vx } = pose
     const menu = mode === 'menu',
       portrait = cam.aspect <= 1
@@ -390,7 +406,7 @@ async function init() {
         b,
         dt,
         !!b && !menu && !show && b.s > s - 12 && b.s < s + 295,
-        false,
+        !!b?.braking,
         b ? b.s - s : 0,
       )
     }
@@ -424,23 +440,27 @@ async function init() {
       )
     } else {
       cam.clearViewOffset()
-      const ko =
-        race.koTimer && !race.crash
-          ? Math.sin(Math.PI * (1 - race.koTimer / 1.18) ** 0.58)
-          : 0
+      const ko = impactClock.strength
+      const victim = race.bots[race.victim]
+      const focus =
+        ko && victim ? clamp((victim.x - x) * 0.62, -3.2, 3.2) * ko : 0
       const hood = prefs.camera === 'Hood' && !race.crash,
         far = prefs.camera === 'Far' || race.crash
       const target =
         (portrait ? 78 : hood ? 72 : 58) +
         v * 0.097 +
-        (boost ? 9 : 0) +
-        ko * 6 +
+        (boost ? 9 : 0) -
+        ko * 13 +
         race.lift * 1.2
       cam.fov += (target - cam.fov) * (1 - Math.exp(-dt * 6))
       const chase = trackPos(
-        s - (far ? 9.6 : 7.52) - ko * 3.8 - (portrait ? 2 : 0),
-        clamp(x * 0.97 - Math.sin(race.angle) * 3.1, -9.83, 9.83),
-        (far ? 4.55 : 3.04) + v * 0.004 + ko * 0.81 + race.lift * 0.72,
+        s - (far ? 9.6 : 7.52) + ko * 0.8 - (portrait ? 2 : 0),
+        clamp(
+          x * 0.97 - Math.sin(race.angle) * 3.1 - focus * 0.68,
+          -9.83,
+          9.83,
+        ),
+        (far ? 4.55 : 3.04) + v * 0.004 - ko * 0.68 + race.lift * 0.72,
       )
       cam.position.copy(chase)
       cam.position.x += hit * (Math.random() - 0.5) * 0.62
@@ -449,9 +469,9 @@ async function init() {
         Math.sin(race.travel * 1.8) * v * 0.0002
       cam.lookAt(
         trackPos(
-          s + 12,
-          x * 0.94 + clamp(Math.sin(race.angle) * 7, -3.75, 3.75),
-          0.76 + race.lift * 0.56,
+          s + 12 - ko * 7,
+          x * 0.94 + focus + clamp(Math.sin(race.angle) * 7, -3.75, 3.75),
+          0.76 + race.lift * 0.56 + ko * 0.61,
         ),
       )
       if (hood) {
@@ -469,7 +489,9 @@ async function init() {
           Math.sin((0.74 - race.landing) * 31) *
           0.28 *
           Math.exp(-(0.74 - race.landing) * 8)
-      cam.rotateZ(-vx * 0.0022 + hit * 0.06 * Math.sin(time * 42))
+      cam.rotateZ(
+        focus * 0.032 - vx * 0.0022 + hit * 0.06 * Math.sin(time * 42),
+      )
       if (
         now - lastHud > (time === 0 ? 120 : 50) ||
         mode === 'finish' ||

@@ -28,7 +28,11 @@ const http = require('node:http')
  let now=performance.now()
  window.drive={
   prep(){start();change('run');Object.assign(race,{v:61,s:147,time:3,started:1});race.bots.forEach((b,i)=>{b.s=[112,131,245,288][i];b.v=52});pressed.add('KeyW')},
-  render(ms=100){update(now+=ms);return {s:race.s,air:race.flying,lift:race.lift,time:race.time,mode,finale}},
+  ram(){Object.assign(race,{s:58,x:0,v:79,angle:0,yaw:0,charge:70})
+    Object.assign(race.bots[0],{s:62.54,x:0,v:32,base:0})
+    pressed.add('ShiftLeft')},
+  bend(){Object.assign(race,{s:544,x:-2,v:56,angle:0,yaw:0});pressed.add('KeyS');pressed.add('KeyD')},
+  render(ms=100){update(now+=ms);return {s:race.s,air:race.flying,lift:race.lift,time:race.time,mode,finale,ko:race.takedowns,slow:impactClock.strength,slide:race.slideTime}},
   hop(){race.step(1.45,{gas:true});return race.lift},
   cross(){Object.assign(race,{s:finish-.5,x:0,v:76,time:44,angle:0,yaw:0,lift:0,flying:0,crash:0})},
   get results(){return prefs.records[0]},
@@ -78,6 +82,7 @@ const http = require('node:http')
       if (m.type() === 'error') errors.push(m.text().slice(0, 400))
     })
     await page.addInitScript(() => {
+      localStorage.graphics = 'HD'
       localStorage.redline5 = JSON.stringify({
         range: 15,
         mapDetails: false,
@@ -90,6 +95,51 @@ const http = require('node:http')
     const snap = (name) =>
       page.screenshot({ path: 'test-output/' + name + '.png', timeout: 65000 })
     const draw = (ms) => page.evaluate((n) => drive.render(n), ms)
+    // A real bumper contact from the simulation initiates the camera cut.
+    async function takedown(slow) {
+      await page.evaluate(() => drive.prep())
+      await draw()
+      await page.evaluate(() => drive.ram())
+      const hit = await draw(40)
+      assert.equal(hit.ko, 1)
+      const after = await draw(100)
+      assert.ok(Math.abs(after.time - hit.time - (slow ? 0.032 : 0.1)) < 1e-6)
+      if (!slow) return
+      await draw(120)
+      await draw(100)
+      const peak = await draw(110)
+      assert.ok(peak.slow > 0.9)
+      assert.equal(peak.ko, 1)
+      await snap('slow-motion')
+      await page.tap('#pause')
+      assert.equal((await draw(500)).time, peak.time)
+      await page.tap('#resume')
+      await draw()
+      for (let i = 0; i < 4; i++) await draw(120)
+      const restored = await draw(90)
+      assert.equal(restored.slow, 0)
+      assert.ok(Math.abs((await draw(80)).time - restored.time - 0.08) < 1e-6)
+    }
+    await takedown(true)
+    async function setSlowMotion(value) {
+      await page.tap('#pause')
+      await page.tap('#tune')
+      await page.selectOption('[data-opt=slowMo]', String(value))
+      await page.tap('#closePanel')
+      await page.tap('#resume')
+      assert.equal(
+        await page.evaluate(() => JSON.parse(localStorage.redline5).slowMo),
+        value,
+      )
+    }
+    await setSlowMotion(false)
+    await takedown(false)
+    await setSlowMotion(true)
+    await page.evaluate(() => drive.prep())
+    await draw()
+    await page.evaluate(() => drive.bend())
+    for (let i = 0; i < 5; i++) assert.ok((await draw(85)).slide > 0)
+    await snap('brake-drift')
     await page.evaluate(() => drive.prep())
     await draw()
     await draw()
@@ -258,6 +308,7 @@ const http = require('node:http')
     await page.tap('#skip')
     assert.equal(await page.getAttribute('body', 'data-mode'), 'finish')
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    await takedown(false)
     await page.evaluate(() => drive.prep())
     await draw()
     await page.evaluate(() => drive.cross())

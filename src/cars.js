@@ -14,34 +14,58 @@ import { models } from './stages.js'
 import { texture, plane, trackPos } from './world.js'
 import { heading, grade } from './race.js'
 
-const reflections = texture(1024, 512, (c, w, h) => {
-  const g = c.createLinearGradient(0, 0, 0, h)
-  for (const [n, col] of [
-    [0, '#3567c3'],
-    [0.29, '#92b2ff'],
-    [0.42, '#ffe4cd'],
-    [0.465, '#ff9b54'],
-    [0.469, '#3c3451'],
-    [0.56, '#080820'],
-    [0.58, '#a19bd5'],
-    [0.595, '#171323'],
-    [1, '#3f3756'],
-  ])
-    g.addColorStop(n, col)
-  c.fillStyle = g
-  c.fillRect(0, 0, w, h)
-  for (let i = 0; i < 55; i++) {
-    const size = 8 + 35 * Math.sin(i * 41) ** 4
-    c.fillStyle = '#1d1c3c'
-    c.fillRect(i * 20, 247 - size, 14, size)
-    c.fillStyle = '#ffe5cb'
-    c.fillRect(i * 20, 248, 18, 2)
-  }
-  c.fillStyle = 'white'
-  c.fillRect(0, 151, 400, 6)
-  c.fillRect(681, 162, 331, 14)
-})
-reflections.mapping = T.EquirectangularReflectionMapping
+// Bake the track's actual sky into a shared environment once per load.
+// Three caches the cube conversion, so retire the previous map as a unit.
+function environment(image, stage, offset = 0) {
+  const city = ['city', 'nyc', 'town'].includes(stage?.land)
+  const night = stage?.sky === 'night'
+  const map = texture(1024, 512, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h)
+    for (const [n, color] of [
+      [0, '#284487'],
+      [0.45, '#ffe8d8'],
+      [0.5, '#a59992'],
+      [0.52, '#141925'],
+      [0.61, '#484455'],
+      [0.63, '#15151c'],
+      [1, '#09090c'],
+    ])
+      g.addColorStop(n, color)
+    c.fillStyle = g
+    c.fillRect(0, 0, w, h)
+    if (image) {
+      const shift = (offset - 0.25) * w
+      for (const tile of [-1, 0, 1])
+        c.drawImage(image, tile * w - shift, 0, w, h / 2)
+    }
+    for (let i = 0; i < 64; i++) {
+      const size = 9 + (city ? 95 : 32) * Math.sin(i * 41) ** 4
+      c.fillStyle = night ? '#070c1b' : '#1d2031'
+      c.fillRect(i * 16, 260 - size, 13, size)
+      c.fillStyle = night ? '#38b4ff' : '#ffe4bb'
+      c.fillRect(i * 16, 260, 14, 2)
+      if (city)
+        for (let k = 9; k < size; k += 11) c.fillRect(i * 16 + 3, 257 - k, 8, 2)
+    }
+    c.fillStyle = night ? '#7f94ff' : 'white'
+    c.fillRect(0, 159, 398, 5)
+    c.fillRect(692, 171, 316, 10)
+    c.fillRect(0, 283, w, 3)
+    c.fillStyle = night ? '#fe338b' : '#ffc887'
+    c.fillRect(0, 273, w, 3)
+  })
+  map.mapping = T.EquirectangularReflectionMapping
+  return map
+}
+let reflections = environment()
+export function reflectSky(scene, image, stage, offset) {
+  const old = reflections
+  reflections = environment(image, stage, offset)
+  scene.traverse((o) => {
+    if (o.material?.envMap === old) o.material.envMap = reflections
+  })
+  old.dispose()
+}
 function radial(inner, outer) {
   return texture(128, 128, (c) => {
     const g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
@@ -88,33 +112,34 @@ export async function cars(scene) {
       const name = o.material.name
       const [base, shine, reflect] =
         {
-          paint: [color, 82, 0.14],
+          paint: [color, 124, 0.175],
           tint: [0x560715, 115, 0.18],
           brake: [0xff4111, 27, 0.04],
-          glass: [0x050620, 175, 0.24],
+          glass: [0x050a13, 185, 0.33],
           carbon: [0x141320, 72, 0.18],
           black: [0x06060c, 35, 0.05],
           rubber: [0x14121d, 11, 0.012],
-          alloy: [0x737380, 80, 0.55],
+          alloy: [0x999aa1, 80, 0.55],
         }[name] || []
       o.material = base
         ? new T.MeshPhongMaterial({
             color: base,
             shininess: shine,
-            specular: reflect > 0.2 ? 0xffe7dc : 0x171626,
+            specular:
+              name === 'paint' ? 0x787477 : reflect > 0.2 ? 0xffe7dc : 0x171626,
             envMap: reflections,
             combine: T.MixOperation,
             reflectivity: reflect,
           })
         : new T.MeshBasicMaterial({
-            color: name === 'white' ? 0xffffff : 0xff2841,
+            color: name === 'white' ? 0xffffff : 0xff2538,
           })
       o.material.name = name
       if (name === 'paint' || name === 'glass') {
         if (name === 'glass')
           Object.assign(o.material, {
             transparent: true,
-            opacity: 0.53,
+            opacity: 0.77,
             depthWrite: false,
           })
         if (name === 'paint') paints.push(o.material)
@@ -279,12 +304,19 @@ export async function cars(scene) {
         wheel.rotation.order = 'YXZ'
         const front = wheel.name.endsWith('front')
         const rolling =
-          state.slide && state.drift ? (front ? Math.cos(state.yaw) : 0) : 1
+          (state.slide || state.slideTime) && state.drift
+            ? front
+              ? Math.cos(state.yaw)
+              : 0
+            : 1
         wheel.rotation.x -=
           (Math.sign(wheel.position.x) * (v * dt * rolling)) / 0.392
         wheel.rotation.y =
           (wheel.position.x < 0 ? Math.PI : 0) -
-          (front ? (state.steer || 0) * 0.18 : 0)
+          (front
+            ? (state.steer || 0) * 0.18 -
+              (state.slideTime ? state.slip * 0.81 : 0)
+            : 0)
       }
       for (let lamp of lights)
         lamp.material.opacity =
@@ -300,7 +332,7 @@ export async function cars(scene) {
         if (!boost) continue
         jet.scale.y =
           1.03 +
-          Math.sin(state.time * 67) * 0.18 +
+          Math.sin((state.time ?? state.boostTime) * 67) * 0.18 +
           Math.min(state.boostTime, 1) * 0.64
       }
     }

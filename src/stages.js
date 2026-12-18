@@ -164,10 +164,37 @@ export function route(id) {
     [a * 26, 103 + 11 * Math.sin(id), phase * 0.63],
     [a * -12, 67 + 8 * Math.cos(phase), phase * 0.33],
   ]
+  // Linked S-bends with a gradual run-in after the launch grid. Keep the
+  // analytic derivative in sync for the road mesh, jump planner and physics.
+  const radius = 46 + 6 * Math.cos(phase * 0.73)
+  const strength =
+    radius *
+    (0.105 + 0.027 * turn + 0.009 * kind) *
+    (land === 'snow' ? 0.69 : sky === 'rain' ? 0.8 : 1)
+  const start = id === 0 ? 315 : 92
+  function bends(s, derivative) {
+    if (s <= start) return 0
+    const u = Math.min(1, (s - start) / 180)
+    const envelope = u * u * (3 - 2 * u)
+    const a = s / radius + phase * 0.57,
+      b = s / 31 + phase * 0.29
+    const shift = strength * Math.sin(a) + 0.76 * Math.sin(b)
+    if (!derivative) return envelope * shift
+    return (
+      ((u * (1 - u)) / 30) * shift +
+      envelope * ((strength * Math.cos(a)) / radius + (0.76 * Math.cos(b)) / 31)
+    )
+  }
   const center = (s) =>
-    waves.reduce((v, [amp, w, p]) => v + amp * Math.sin(s / w + p), 0)
+    waves.reduce(
+      (v, [amp, w, p]) => v + amp * Math.sin(s / w + p),
+      bends(s, false),
+    )
   const slope = (s) =>
-    waves.reduce((v, [amp, w, p]) => v + (amp / w) * Math.cos(s / w + p), 0)
+    waves.reduce(
+      (v, [amp, w, p]) => v + (amp / w) * Math.cos(s / w + p),
+      bends(s, true),
+    )
   const height = (s) =>
     15 +
     hill *

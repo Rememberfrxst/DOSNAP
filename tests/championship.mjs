@@ -30,12 +30,33 @@ function driver(r) {
   const curvature = bend(r.s + r.v * 0.1) / Math.hypot(1, slope(r.s))
   const angle = Math.atan((target - r.x) / Math.max(12, r.v * 0.49))
   const yawRate = -curvature * r.v + (angle - r.angle) * 4.1
-  const axis = clamp(
-    (yawRate * (1 + 0.011 * r.v)) / (1.26 * r.car.grip * stage.surface),
-    -1,
-    1,
-  )
-  return { axis, tilt, gas: true, boost: r.charge > 10 && !drift, drift: slide }
+  // Look ahead for the highest yaw demand. Carry a short brake slide into
+  // the switchback if the turn needs more grip than the car has at speed.
+  const roadGrip = r.car.grip * stage.surface
+  const available =
+    (1.26 * roadGrip * (1 + Math.min(0.22, 0.000017 * r.v * r.v))) /
+    (1 + 0.011 * r.v)
+  let peak = Math.abs(curvature)
+  if (r.v > 68 && !drift)
+    for (const step of [0.34, 0.65, 1.01]) {
+      const pos = r.s + r.v * step
+      peak = Math.max(peak, Math.abs(bend(pos)) / Math.hypot(1, slope(pos)))
+    }
+  const brake = !drift && r.v > 68 && peak * r.v > available * 0.94 && !r.flying
+  const axis = clamp(yawRate / available, -1, 1)
+  return {
+    axis,
+    tilt,
+    gas: !brake,
+    brake,
+    boost:
+      r.charge > 10 &&
+      !drift &&
+      !brake &&
+      !r.drift &&
+      peak * r.v < available * 0.81,
+    drift: slide,
+  }
 }
 for (let id = 0; id < levels.length; id++) {
   setStage(id)

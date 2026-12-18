@@ -1,6 +1,6 @@
-# DOSNAP · Redline Coast 9.0
+# DOSNAP · Redline Coast 10.0
 
-An offline arcade racer with seven original Blender cars, four rivals in each of 50 events across ten regions, touch and tilt steering, a live route map, 567 launch ramps, rival takedowns and collectible energy bottles.
+An offline arcade racer with seven original Blender cars, four rivals in each of 50 events across ten regions, touch and tilt steering, a live route map, 542 launch ramps, rival takedowns and collectible energy bottles.
 
 [Download Android APK](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/downloads/Redline-Coast.apk) · [Download browser build](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/index.html) · [APK checksum](downloads/SHA256SUMS)
 
@@ -8,11 +8,23 @@ An offline arcade racer with seven original Blender cars, four rivals in each of
 
 ## Start racing
 
-**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 8. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
+**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 9. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
 
 **Browser** users can open the downloaded HTML in a modern browser with WebGL 2, WebAssembly and hardware acceleration. If local HTML is restricted, run `python3 -m http.server 3000` in the project folder and visit `http://localhost:3000`.
 
-**Upgrading from 5.0 through 8.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. The previous 15° setting and the stock 24° setting from 4.0 move to 9° once. Other saved angles stay unchanged. You can set 15° again in Driving. The old plain map gains car markers. A saved detailed panel, side preference or hidden map stays as selected. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
+**Upgrading from 5.0 through 9.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. The previous 15° setting and the stock 24° setting from 4.0 move to 9° once. Other saved angles stay unchanged. You can set 15° again in Driving. The old plain map gains car markers. A saved detailed panel, side preference or hidden map stays as selected. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
+
+### Brake drifting and takedowns
+
+[Watch a short in-game capture of the drift and rollover](art/racing.mp4) · Silent, recorded with a controlled test driver.
+
+Above **54 km/h**, steer into a bend and tap **BRAKE**. Use a button or tilt the phone. The rear tyres lose grip and the car keeps sliding for about 0.4 seconds after release. Steer briefly in the opposite direction to straighten up, then accelerate out of the bend. Brake with the wheels straight for normal stopping power. The separate **DRIFT** control still works.
+
+![Braking into a signed right turn](art/brake-drift.png)
+
+A hard hit that knocks out a rival slows the race to **32% speed** for 0.32 seconds, then returns to full speed over the next 0.48 seconds. The cars, particles and race clock slow together. The chase camera follows the hit. Light contact stays at full speed. Disable the effect in **Settings → Driving → Crash slow motion**. The system preference for reduced motion also disables it.
+
+![Rival rolling after a nitro hit](art/slow-motion.png)
 
 ### Speed, time and finish moves
 
@@ -55,9 +67,9 @@ The Android app requests a 5 ms sensor interval with no batching during calibrat
 
 ### Steering response
 
-At 5° from center, Direct mode sends 57% steering with the 9.0 defaults, up from 26% in 8.0. The following measurements are from a simulation of all seven cars on dry, wet and snowy roads. Reversal measures time to half of the opposite target turning rate. Release measures time to drop below 10% of the full turning rate. The simulation excludes hardware, sensor delivery, rendering and display latency.
+At 5° from center, Direct mode sends 57% steering with the 10.0 defaults, up from 26% in 8.0. The following measurements are from a simulation of all seven cars on dry, wet and snowy roads. Reversal measures time to half of the opposite target turning rate. Release measures time to drop below 10% of the full turning rate. The simulation excludes hardware, sensor delivery, rendering and display latency.
 
-| Simulation | Reversal in 8.0 | Reversal in 9.0 | Release in 8.0 | Release in 9.0 |
+| Simulation | Reversal in 8.0 | Reversal in 10.0 | Release in 8.0 | Release in 10.0 |
 | --- | ---: | ---: | ---: | ---: |
 | 60 Hz | 16.7 ms | 16.7 ms | 33.3 ms | 16.7 ms |
 | 90 Hz | 22.2 ms | 11.1 ms | 33.3 ms | 11.1 ms |
@@ -83,7 +95,7 @@ At 5° from center, Direct mode sends 57% steering with the 9.0 defaults, up fro
 
 ![Garage](art/garage.png)
 
-Swipe to inspect a car, use the arrows to switch models and tap a swatch to repaint. The seven cars have individual mass, grip, engine, gearing thresholds, braking and top speed settings.
+Swipe to inspect a car, use the arrows to switch models and tap a swatch to repaint. The seven cars have individual mass, grip, engine, gearing thresholds, braking and top speed settings. The Blender models have sculpted haunches, bumper vents, drilled brake discs, fixed calipers and detailed underbodies visible in a rollover. Paint and glass reflect a shared environment made from the current sky when the route loads.
 
 | Model | Style | Engine character |
 | --- | --- | --- |
@@ -100,6 +112,10 @@ Web Audio crossfades three recorded engine loops as revs rise and selects the fi
 ## Levels
 
 Press **GAS** to launch alongside four rivals in every event. Time Attack still scores your finish time and Drift scores the distance you slide. Contact, overtaking, takedowns and live position work in both.
+
+Rivals use the acceleration, grip and top speed of their own garage models. They read two stretches of road ahead, choose a line through corners, check for cars alongside and try to pass slower traffic. They can draft, brake and use short nitro bursts. A trailing rival receives extra acceleration and can brake later to close a gap.
+
+Linked S-bends vary by region. On sharper turns look for the yellow arrows on the outside and red and white kerbs on the inside. Wet and snowy courses use gentler bends to account for lower tyre grip. The lengths and goals are unchanged. Saved times from earlier versions were set on the old road layouts.
 
 ![Time Attack with tilt steering and four rivals](art/time-attack.png)
 
@@ -148,11 +164,11 @@ In the controlled drift test with 44 visible smoke particles, the effects pass f
 
 The same ten camera positions in Chromium at 820 × 400 with four rivals produced the following totals, one frame per region. The figures measure renderer work and texture counts. Frame rate and heat on physical phones can vary.
 
-| Metric | 6.0 | 7.0 | 8.0 |
-| --- | ---: | ---: | ---: |
-| Draw calls across ten frames | 1,183 | 872 | 842 |
-| Triangles across ten frames | 1,180,046 | 764,768 | 764,768 |
-| Peak textures in a frame | 23 | 25 | 25 |
+| Metric | 6.0 | 7.0 | 8.0 | 10.0 |
+| --- | ---: | ---: | ---: | ---: |
+| Draw calls across ten frames | 1,183 | 872 | 842 | 860 |
+| Triangles across ten frames | 1,180,046 | 764,768 | 764,768 | 876,866 |
+| Peak textures in a frame | 23 | 25 | 25 | 25 |
 | Android APK | 5.83 MiB | 5.56 MiB | 6.39 MiB |
 
 ## Development
@@ -165,6 +181,8 @@ Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run bui
 | `src/tilt.js` and `src/controls.js` | Calibration, optional smoothing and combining keyboard, touch and sensor inputs |
 | `physics/controls.c` | C11 tilt and button response curves shared by calibration and racing |
 | `physics/steering.hpp` and `physics/drive.cpp` | C++17 steering, yaw response, vehicle dynamics and race simulation |
+| `physics/rivals.hpp` | C++17 passing decisions, traffic checks, corner speeds, braking and nitro |
+| `src/impact.js` | Frame-rate independent slow motion after a takedown |
 | `physics/contact.c` | C11 vehicle contact solver |
 | `src/map-projection.js` and `src/route-map.js` | Route projection, marker spacing, visibility and canvas drawing |
 
@@ -172,7 +190,7 @@ The game draws cars with batched wheels and simplified distant models. Reusable 
 
 - `npm run physics` uses Zig 0.13.0 as a cross-compiler. Set `ZIG` to the executable path if needed. It compiles the C and C++ modules to WebAssembly, then regenerates `src/controls.generated.js` and `src/drive.generated.js`. The checked-in files let normal builds run without Zig. Physics substeps are at most 1/120 second. Each race owns a fixed block of WebAssembly memory shared with JS through typed views.
 - `npm run model` regenerates all seven GLBs with Blender 4.3.2 on PATH and bakes the compact body indices with meshoptimizer. Run `node art/lod.mjs` after changing an individual model. Rebuild the HTML after asset or physics changes.
-- `npm test` checks the models, driving dynamics, collisions, all 350 car and event combinations using a test-only controller, and Chromium rendering. Run `node tests/championship.mjs --tilt` to exercise the analogue steering physics across the same combinations. Set `CHROME` if the executable differs from `/usr/bin/chromium`.
+- `npm test` checks the models, driving dynamics, collisions, all 350 car and event combinations using a test-only controller that brakes before tight turns, and Chromium rendering. Run `node tests/championship.mjs --tilt` to exercise the analogue steering physics across the same combinations. Set `CHROME` if the executable differs from `/usr/bin/chromium`.
 - `npm run tilt-test` uses simulated inputs to test landscape and portrait direction, calibration, saved controls, permission-independent fallback and sensor subscription changes. Test on a physical phone to measure real motion response.
 - `node tests/response.mjs /path/to/v8` compares steering with a checkout of version 8.0. Omit the path to test just the current build.
 - `node tests/map.mjs` checks 3,500 live and full map layouts across all 50 routes, including tightly packed rivals at the boundaries. `node tests/controls.mjs` checks the compiled input curves, simultaneous buttons, sensor fallback and direction changes.
@@ -182,7 +200,7 @@ The game draws cars with batched wheels and simplified distant models. Reusable 
 - `npm run district-test` checks WebGL rendering in four settings and migration from 4.0, including personal times, steering angles and stars.
 - The prebuilt street textures ship in `art/`. To regenerate them, install `@napi-rs/canvas@0.1.100` separately and run `node art/streets.cjs /path/to/photos` from the project root. The script lists the input files.
 - `node tests/benchmark.mjs /path/to/v4` compares the median time for 120,000 simulation steps on each version’s own first route. It does not measure graphics or phone FPS.
-- `npm run stunt-test` checks all 567 ramps, landing rewards, rival clearance and both map modes on all routes. A controlled WebGL run checks the map settings, the speedometer and timer layout, time at the line, drift and stop, flip, skip, reduced motion and next level.
+- `npm run stunt-test` checks all 542 ramps, landing rewards, rival clearance and both map modes on all routes. A controlled WebGL run checks brake drift, takedown timing, the slow-motion switch, the map settings, the speedometer and timer layout, time at the line, drift and stop, flip, skip, reduced motion and next level.
 - `npm run mobile-test` checks manual launch, bottle collection, boost, simultaneous touch, steering slides, a wreck, rotation, pause and graphics budgets.
 - `npm run tour-test` checks the garage, stage selection, controls, layout editing and persistence. Screenshots go to `test-output/`.
 - `node tests/sound.cjs` renders all seven cars offline and checks peaks, stereo, pause, takeoff, landing, gear changes, crashes, the finish and loop cleanup.

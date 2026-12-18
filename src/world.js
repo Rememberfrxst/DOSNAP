@@ -100,9 +100,9 @@ uniform vec3 horizon;
 uniform vec3 zenith;
 float sq(float x){return x*x;}
 `
-function shader(code, uniforms) {
+function shader(code, uniforms, vertexShader = vertex) {
   return new T.ShaderMaterial({
-    vertexShader: vertex,
+    vertexShader,
     uniforms,
     side: T.DoubleSide,
     fragmentShader: common + code,
@@ -137,6 +137,7 @@ void main(){
  gl_FragColor=vec4(mix(c*(1.-night*.73),haze,smoothstep(130.,800.,distance(pos,cameraPosition))),1.);
 }`
 const roadCode = `
+varying float vTurn;
 uniform sampler2D projected;
 void main(){
  vec3 d=normalize(pos-cameraPosition);
@@ -165,6 +166,11 @@ void main(){
     c*=1.-.27*shoulder;
     c+=vec3(.1,.48,.45)*rain*wet*.36*pow(.5+.5*cos(s*.07854),4.);
  }
+ // Rubber follows the racing line from the centre towards the apex.
+ float corner=smoothstep(.0015,.0055,abs(vTurn));
+ float path=uv.x+clamp(vTurn*940.,-6.4,6.4);
+ float rubber=1.-smoothstep(.075,.39,abs(abs(path)-.91));
+ c*=1.-corner*rubber*(.39-.14*grit);
  // Repaired seams, lamp shadows and expansion joints.
  float crack=abs(mod(x+.16*noise(uv*.61)+.052*fine,4.3)-2.15);
  c*=1.-.27*(1.-smoothstep(.008,.03,crack))*(1.-smoothstep(2.,37.,dist));
@@ -198,6 +204,12 @@ void main(){
  // Shoulder paint, worn curb blocks, grid slots and timing lines.
  float edge=1.-smoothstep(.071,.106,abs(x-9.52));
  c=mix(c,vec3(1.,.71,.14),edge*(.58+grit*.34));
+ if(vTurn*uv.x<0. && x>8.68){
+    float curb=smoothstep(8.68,8.91,x)*corner;
+    float paint=step(mod(s+.22*x,4.8),2.4);
+    vec3 stripe=mix(vec3(.96,.94,.87),vec3(.88,.084,.04),paint);
+    c=mix(c,stripe*(.56+.37*grit+.095*abs(cos(x*26.))),curb);
+ }
  if(x>10.12)c=mix(vec3(.96,.95,.84),vec3(.86,.104,.052),step(mod(s,5.),2.5))*(.65+.36*grit);
  if(s>-4.&&s<44.){
   float box=abs(mod(uv.x+2.6,5.2)-2.6);
@@ -234,7 +246,7 @@ void main(){
  c*=1.-.49*smoothstep(9.25,10.65,x);
  gl_FragColor=vec4(mix(c,haze,smoothstep(65.,420.,dist)),1.);
 }`
-export function world(scene) {
+export function world(scene, onSky) {
   seed = 982 + stage.id * 7303
   const { sky: weather, land } = stage
   const night = weather === 'night',
@@ -266,7 +278,9 @@ export function world(scene) {
   grain.wrapS = grain.wrapT = T.RepeatWrapping
   const light = daylight(stage)
   const shadows = roadShadows(stage, light.direction)
-  const panorama = textureLoader.load(light.url)
+  const panorama = textureLoader.load(light.url, (texture) =>
+    onSky?.(texture.image, light.offset),
+  )
   panorama.wrapS = T.RepeatWrapping
   const uniforms = {
     sun: { value: light.direction },
@@ -305,7 +319,11 @@ export function world(scene) {
   sky.renderOrder = 2
   sea.renderOrder = 1
   scene.add(sky, sea)
-  const roadMat = shader(roadCode, uniforms)
+  const roadVertex = vertex.replace(
+    'void main(){',
+    'attribute float curvature; varying float vTurn; void main(){ vTurn = curvature;',
+  )
+  const roadMat = shader(roadCode, uniforms, roadVertex)
   const cube = new T.BoxGeometry(),
     structure = new T.MeshLambertMaterial()
   const luminous = new T.MeshBasicMaterial()
@@ -577,9 +595,12 @@ export function world(scene) {
       )
     }
     const coords = [],
+      curvature = [],
       uv = [],
       index = []
     for (let s = start; s <= start + 160; s += 2) {
+      const curve = bend(s)
+      curvature.push(curve, curve)
       let i = coords.length / 3
       for (let side of [-1, 1]) {
         coords.push(...trackPos(s, 10.95 * side).toArray())
@@ -627,19 +648,28 @@ export function world(scene) {
             luminous,
           )
         }
-        if (
-          s % 12 === 0 &&
-          Math.abs(bend(s)) > 0.0013 &&
-          Math.sign(bend(s)) === side
-        ) {
-          for (let sign of [-1, 1])
-            beam(
-              trackPos(s, side * 9.96, 1.56),
-              trackPos(s, side * 10.62, 1.56 + sign * 0.59),
-              0.2,
-              0xdfff24,
-              luminous,
-            )
+        if (s % 12 === 0 && curve * side > 0.0021) {
+          // A pair of reflectors pointing into the bend, batched with
+          // the guardrails. Keep the support outside the drivable surface.
+          add(structure, edge(0, 1.14), [0.1, 0.93, 0.11], 0x454450, heading(s))
+          add(
+            structure,
+            edge(0, 1.92),
+            [2.18, 1.47, 0.09],
+            0x161721,
+            heading(s),
+          )
+          for (const off of [-0.48, 0.48]) {
+            const point = trackPos(s - 0.14, side * (10.48 + off), 1.92)
+            for (const sign of [-1, 1])
+              beam(
+                point,
+                trackPos(s - 0.14, side * (11.08 + off), 1.92 + sign * 0.55),
+                0.21,
+                0xffd02b,
+                luminous,
+              )
+          }
         }
       }
       if (s < start + 160) index.push(i, i + 1, i + 2, i + 1, i + 3, i + 2)
@@ -647,6 +677,7 @@ export function world(scene) {
     let geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    geo.setAttribute('curvature', new T.Float32BufferAttribute(curvature, 1))
     geo.setIndex(index)
     group.add(new T.Mesh(geo, roadMat))
     // Open-sided galleries with repeating trusses and illuminated ribs.

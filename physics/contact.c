@@ -12,7 +12,7 @@ static double direction(double x) { return x < 0 ? -1 : 1; }
 int car_contact(Contact *out, double dx, double dz, double yaw,
                 double other_yaw, double vx, double speed, double other_vx,
                 double other_speed, double mass, double other_mass) {
-  const double half_width = 1.035, half_length = 2.27;
+  const double half_width = 1.035, half_length = 2.31;
   if (magnitude(dz) > 5.1 || magnitude(dx) > 5.1)
     return 0;
 
