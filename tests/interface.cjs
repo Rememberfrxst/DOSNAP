@@ -13,6 +13,8 @@ const choose = require('./choose.cjs')
       contents: `
  import {feedback} from './src/game-button.js'
  import {menu,prefs} from './src/menu.js'
+ import {touchControls} from './src/mobile.js'
+ touchControls()
  const noop=()=>{}
  window.taps=window.clicks=0
  window.CoastFeedback={tap(){window.taps++}}
@@ -91,6 +93,82 @@ const choose = require('./choose.cjs')
       })
       if (errors.length) failures.push([page.viewportSize().width, ...errors])
     }
+    // Use real touch events so pointer capture, cross-key slides and the
+    // first key's native :active state are all exercised.
+    const cdp = await page.context().newCDPSession(page)
+    const send = (type, ...touchPoints) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+    const point = async (key, id) => {
+      const b = await box('[data-key=' + key + ']')
+      return { id, x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    }
+    const faces = async (...keys) => {
+      await page.waitForFunction(
+        (expected) => {
+          const visible = [
+            ...document.querySelectorAll('#touch button.active'),
+          ].map((b) => b.dataset.key)
+          return (
+            expected.length === visible.length &&
+            expected.every((k) => visible.includes(k))
+          )
+        },
+        keys,
+        { timeout: 4000 },
+      )
+      const result = await page.evaluate(() =>
+        [...document.querySelectorAll('#touch button')].flatMap((b) => {
+          const face = getComputedStyle(b.querySelector('.driveFace'))
+          const rim = getComputedStyle(b.querySelector('.driveRim'))
+          const held = b.classList.contains('active')
+          if (
+            new DOMMatrix(face.transform).m42 !== (held ? 2 : 0) ||
+            parseFloat(rim.paddingTop) !== (held ? 0 : 6)
+          )
+            throw Error('Wrong pressed style for ' + b.dataset.key)
+          return held ? [b.dataset.key] : []
+        }),
+      )
+      assert.deepEqual(result.sort(), keys.sort())
+    }
+    const sizeCheck = async () => {
+      const sizes = await page.evaluate(() => {
+        document.body.dataset.mode = 'run'
+        const buttons = [
+          ...document.querySelectorAll('#touch [data-variant=drive]'),
+        ]
+        const invalid = []
+        for (const size of [0.78, 1, 1.2]) {
+          document.body.style.setProperty('--scale', size)
+          for (const b of buttons) {
+            const r = b.getBoundingClientRect()
+            const face = b.querySelector('.driveFace')
+            if (
+              r.width < 48 ||
+              r.height < 48 ||
+              r.x < 0 ||
+              r.right > innerWidth + 1 ||
+              r.bottom > innerHeight + 1 ||
+              face.scrollWidth > face.clientWidth + 1 ||
+              face.scrollHeight > face.clientHeight + 1
+            )
+              invalid.push([
+                innerWidth,
+                size,
+                b.dataset.key,
+                r.width,
+                r.height,
+                face.clientWidth,
+                face.scrollWidth,
+              ])
+          }
+        }
+        document.body.style.setProperty('--scale', 1)
+        document.body.dataset.mode = 'menu'
+        return [buttons.length, invalid]
+      })
+      assert.deepEqual(sizes, [6, []])
+    }
     for (const [width, height] of [
       [568, 320],
       [640, 360],
@@ -100,6 +178,7 @@ const choose = require('./choose.cjs')
       [1280, 720],
     ]) {
       await page.setViewportSize({ width, height })
+      await sizeCheck()
       await controls()
       await separate('nav', '.launch')
       await tap('levels')
@@ -146,6 +225,39 @@ const choose = require('./choose.cjs')
       await controls()
       await tap('closePanel')
     }
+    await page.setViewportSize({ width: 844, height: 390 })
+    await page.evaluate(() => {
+      document.body.dataset.mode = 'run'
+    })
+    const gas = await point('gas', 1),
+      nitro = await point('boost', 1)
+    const left = await point('left', 2),
+      right = await point('right', 2)
+    await faces()
+    await send('touchStart', gas, left)
+    await faces('left', 'gas')
+    await send('touchMove', nitro, right)
+    await faces('right', 'boost')
+    await send('touchCancel')
+    await faces()
+    const brake = await point('brake', 1),
+      drift = await point('drift', 2)
+    await send('touchStart', brake, drift)
+    await faces('brake', 'drift')
+    await send('touchMove', brake, { ...brake, id: 2, x: brake.x + 4 })
+    await faces('brake')
+    await send('touchMove', nitro, { ...brake, id: 2, x: brake.x + 4 })
+    await faces('boost', 'brake')
+    await send('touchEnd')
+    await faces()
+    assert.equal(await page.locator('#touch.tracking').count(), 0)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const durations = await page.evaluate(() =>
+      ['.driveFace', '.driveRim', '.driveBase'].map(
+        (s) => getComputedStyle(document.querySelector(s)).transitionDuration,
+      ),
+    )
+    assert.deepEqual(durations, ['0.3s, 0.3s, 10s', '0.2s, 0.2s', '0.2s, 0.2s'])
     const [taps, clicks] = await page.evaluate(() => [
       window.taps,
       window.clicks,
@@ -153,7 +265,7 @@ const choose = require('./choose.cjs')
     assert.ok(taps > 100 && clicks === taps)
     assert.deepEqual(failures, [])
     console.log(
-      'Six landscape sizes, button dimensions, 7 paint palettes, stars, region picker, settings, haptics and sound hooks passed',
+      'Six landscape sizes, 3D touch states, slides, multi-touch, button dimensions, 7 paint palettes, stars, region picker, settings, haptics and sound hooks passed',
     )
   } finally {
     await browser.close()

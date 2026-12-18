@@ -55,9 +55,6 @@ function change(next) {
   tilt.sync()
   if (['pause', 'finish', 'menu', 'celebrate'].includes(next)) {
     release()
-    document
-      .querySelectorAll('.active')
-      .forEach((b) => b.classList.remove('active'))
     $('impact').style.opacity = 0
     $('surge').style.opacity = 0
   }
@@ -327,6 +324,21 @@ async function init() {
     const text = String(value)
     if (node.textContent !== text) node.textContent = text
   }
+  // Fixed-size fills avoid relayout when charge and progress change.
+  // Quantizing to tenths of a percent skips sub-pixel updates on long routes.
+  function meter(id) {
+    const fill = $(id)
+    let last = -1
+    return (value) => {
+      const units = Math.round(clamp(value, 0, 100) * 10)
+      if (units === last) return
+      last = units
+      fill.style.transform = 'scaleX(' + units / 1000 + ')'
+    }
+  }
+  const fuelBar = meter('nitro')
+  const routeBar = meter('bar')
+  const bodyBar = meter('health')
   function update(now) {
     if (document.hidden || mode === 'pause' || mode === 'finish') return
     if (body.dataset.panel && body.dataset.panel !== 'Garage') return
@@ -518,11 +530,11 @@ async function init() {
             .toString()
             .padStart(3, '0'),
         )
-        $('nitro').style.width = charge + '%'
+        fuelBar(charge)
         const percent = clamp((1 - metres / (stage.km * 1000)) * 100, 0, 100)
         hudText('percent', Math.floor(percent) + '%')
-        $('bar').style.width = percent + '%'
-        $('health').style.width = race.integrity + '%'
+        routeBar(percent)
+        bodyBar(race.integrity)
         $('health').style.background =
           race.integrity < 40 ? '#ff5a32' : 'var(--acid)'
         hudText('items', '⚡ ' + race.picked + '   ·   ' + race.coins + ' PTS')

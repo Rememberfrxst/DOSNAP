@@ -108,7 +108,12 @@ body .gameButton[data-variant='primary'],
     border-color: var(--acid);
   }
 }
-body .gameButton:is(:active, .active):not(:disabled, #routeMap) {
+body
+  .gameButton:is(:active, .active):not(
+    :disabled,
+    #routeMap,
+    [data-variant='drive']
+  ) {
   transform: translateY(4px) scale(0.95) var(--shape, translateX(0)) !important;
   filter: brightness(1.16);
 }

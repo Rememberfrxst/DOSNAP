@@ -22,7 +22,7 @@ const code = await build({
 })
 let html = read('src/index.html')
   .replace('/*CSS*/', () =>
-    ['tokens', 'style', 'panels', 'interface']
+    ['tokens', 'style', 'panels', 'interface', 'drive-button']
       .map((f) => read('src/' + f + '.css'))
       .join('\n'),
   )

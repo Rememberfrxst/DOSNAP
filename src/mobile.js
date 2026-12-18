@@ -82,21 +82,31 @@ export function display(renderer, cam) {
 // A thumb can slide directly between steering buttons. Other fingers stay held.
 export function touchControls() {
   const active = new Map()
-  const buttons = [...document.querySelectorAll('[data-key]')]
-  function paint() {
-    const held = [...active.values()]
-    for (const b of buttons)
-      b.classList.toggle('active', held.includes(b.dataset.key))
+  const touch = document.getElementById('touch')
+  const buttons = [...touch.querySelectorAll('[data-key]')]
+  const byKey = new Map(buttons.map((b) => [b.dataset.key, b]))
+  // Pointer changes only repaint the keys that changed state. A second
+  // thumb on a key keeps it held when the first thumb moves away.
+  function update(id, key) {
+    const old = active.get(id)
+    if (old === key) return
+    if (key === undefined) active.delete(id)
+    else active.set(id, key)
+    if (key) byKey.get(key).classList.add('active')
+    if (old) {
+      for (const held of active.values()) if (held === old) return
+      byKey.get(old).classList.remove('active')
+    }
+    touch.classList.toggle('tracking', active.size > 0)
   }
   function drop(e) {
-    if (active.delete(e.pointerId)) paint()
+    update(e.pointerId, undefined)
   }
   for (const b of buttons) {
     b.onpointerdown = (e) => {
       e.preventDefault()
       b.setPointerCapture(e.pointerId)
-      active.set(e.pointerId, b.dataset.key)
-      paint()
+      update(e.pointerId, b.dataset.key)
     }
     b.onpointermove = (e) => {
       if (!active.has(e.pointerId)) return
@@ -120,10 +130,7 @@ export function touchControls() {
         )
           key = e.clientX < rect.left + rect.width / 2 ? 'left' : 'right'
       }
-      if (key !== active.get(e.pointerId)) {
-        active.set(e.pointerId, key)
-        paint()
-      }
+      update(e.pointerId, key)
     }
     b.onpointerup = b.onpointercancel = b.onlostpointercapture = drop
     b.oncontextmenu = (e) => e.preventDefault()
@@ -131,7 +138,8 @@ export function touchControls() {
   return {
     clear() {
       active.clear()
-      paint()
+      touch.classList.remove('tracking')
+      for (const button of buttons) button.classList.remove('active')
     },
     values: () => active.values(),
   }

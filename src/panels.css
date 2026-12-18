@@ -170,7 +170,6 @@ nav svg {
 }
 .manual #touch [data-key='gas'] {
   display: inline-flex;
-  color: var(--acid);
 }
 .swap #touch {
   flex-direction: row-reverse;
@@ -271,12 +270,6 @@ body[data-panel] #overlay {
 body:has(#drawer:not([hidden])) {
   touch-action: pan-y;
 }
-#touch [data-key='gas'].active {
-  color: #161525;
-}
-body.manual #touch [data-key='gas'] {
-  border-color: var(--acid);
-}
 @media (orientation: landscape) and (max-width: 670px) {
   body.manual {
     --thumb: clamp(45px, 11vw, 64px);
@@ -315,9 +308,6 @@ body.manual #touch [data-key='gas'] {
   background: #0f1122;
   width: 9.6em;
   transform: skew(-19deg);
-}
-#health {
-  height: 100%;
 }
 #items {
   color: #aef9ff;
@@ -554,50 +544,6 @@ body.manual #touch [data-key='gas'] {
 #event {
   font-size: clamp(11px, 1.6vh, 16px);
 }
-#touch .pedals button,
-#touch .steering button {
-  border-radius: 18px;
-  border: 1px solid #ffffff59;
-  letter-spacing: 0.04em;
-  background: #0a101ecc;
-  box-shadow: 0 4px 10px #080b1840;
-}
-#touch .steering svg {
-  width: 46%;
-  height: 46%;
-  stroke-width: 3.7;
-}
-#touch button svg {
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-#touch .pedals button[data-key='gas'] {
-  color: var(--acid);
-  border-color: var(--acid);
-}
-#touch .pedals button[data-key='brake'] {
-  color: #ffb6ab;
-}
-#touch .pedals button[data-key='boost'] {
-  color: #8aeeff;
-}
-#touch .pedals button[data-key='boost'] svg {
-  fill: currentColor;
-  stroke: none;
-}
-#touch .steering button.active,
-#touch .pedals button.active {
-  transform: scale(0.95);
-  background: var(--acid);
-  border-color: transparent;
-  color: #131721;
-}
-#touch .pedals [data-key='boost'].active {
-  background: #82efff;
-}
-#touch .pedals [data-key='brake'].active {
-  background: #ff9485;
-}
 @media (orientation: landscape) and (pointer: coarse),
   (orientation: landscape) and (max-width: 810px) {
   #touch .steering {
@@ -608,10 +554,6 @@ body.manual #touch [data-key='gas'] {
   }
   #touch .pedals {
     gap: 8px;
-  }
-  #touch .pedals button[data-key='brake']:not(.moved) {
-    width: calc(var(--thumb) * var(--scale));
-    height: calc(var(--thumb) * var(--scale));
   }
 }
 @media (max-width: 360px) {

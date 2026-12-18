@@ -1,3 +1,5 @@
+import { mountDriveButton } from './drive-button.js'
+
 // Enhance static controls and screen templates in place. Native buttons retain
 // accessible names, focus, keyboard activation and pointer capture.
 const iconNames = {
@@ -16,6 +18,10 @@ export function glyph(name) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${iconNames[name]}"/></svg>`
 }
 export function GameButton(button, variant) {
+  if (button.hasAttribute('data-key')) {
+    variant = 'drive'
+    if (!button.querySelector('.driveFace')) mountDriveButton(button)
+  }
   button.type = 'button'
   button.dataset.variant = variant
   button.classList.add('gameButton')
