@@ -94,6 +94,7 @@ uniform float urban;
 uniform float country;
 uniform sampler2D surfaceMap;
 uniform float routeLength;
+uniform float sectorLength;
 uniform float tubeOffset;
 uniform float noon;
 uniform vec3 horizon;
@@ -226,7 +227,7 @@ void main(){
  if(abs(s-routeLength)<1.4){
   c=mix(c,vec3(mod(floor(uv.x/.7)+floor((s-routeLength)/.7),2.)),.79);
  }
- float gate=abs(mod(s+routeLength*.125,routeLength*.25)-routeLength*.125);
+ float gate=abs(mod(s+sectorLength*.5,sectorLength)-sectorLength*.5);
  if(s>60.&&s<routeLength-50.&&gate<4.)c+=vec3(.03,.92,1.)*(1.-smoothstep(.05,.22,gate)+.15*exp(-gate))*wet;
  float section=mod(s-tubeOffset,1280.);
  float roof=step(s-section,routeLength-175.)*smoothstep(5.,19.,section)*(1.-smoothstep(141.,155.,section));
@@ -302,6 +303,7 @@ export function world(scene, onSky) {
     country: { value: +(land === 'village' || desert) },
     surfaceMap: { value: snow ? frost : worn },
     routeLength: { value: finish },
+    sectorLength: { value: finish / stage.sectors },
     tubeOffset: { value: city ? 320 : woods ? 480 : desert ? 640 : 800 },
     noon: { value: +(weather === 'day') },
   }
@@ -1012,9 +1014,9 @@ export function world(scene, onSky) {
     end.add(pole)
   }
   const gates = []
-  for (let j = 1; j < 4; j++) {
+  for (let j = 1; j < stage.sectors; j++) {
     const gate = new T.Group(),
-      s = (finish * j) / 4
+      s = (finish * j) / stage.sectors
     gate.position.copy(trackPos(s))
     gate.rotation.y = heading(s)
     gates.push({ gate, s })
@@ -1025,7 +1027,15 @@ export function world(scene, onSky) {
       c.fillRect(0, h - 6, w, 6)
       c.font = 'italic 900 60px sans-serif'
       c.textAlign = 'center'
-      c.fillText('GATE   0' + j + '     /     ' + j * 25 + '%', w / 2, 71)
+      c.fillText(
+        'GATE   0' +
+          j +
+          '     /     ' +
+          Math.round((100 * j) / stage.sectors) +
+          '%',
+        w / 2,
+        71,
+      )
       for (let x of [40, 266, 760, 986]) {
         c.fillStyle = '#d6ff37'
         c.beginPath()

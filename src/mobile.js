@@ -5,6 +5,7 @@ export const profiles = {
   HD: { pixels: 1850000, fps: 60, distance: 640, scale: 2.6 },
 }
 export const phone = matchMedia('(pointer:coarse),(max-width:810px)')
+const reducedAuto = { ...profiles.AUTO, distance: profiles.ECO.distance }
 const desktop = { pixels: 2800000, fps: Infinity, distance: 640, scale: 1.65 }
 
 export function display(renderer, cam) {
@@ -13,6 +14,7 @@ export function display(renderer, cam) {
     cap,
     samples = 0,
     elapsed = 0,
+    slow = 0,
     good = 0
   try {
     if (Object.hasOwn(profiles, localStorage.graphics))
@@ -32,7 +34,7 @@ export function display(renderer, cam) {
     renderer.setPixelRatio(cap)
     renderer.setSize(innerWidth, innerHeight, false)
     cam.aspect = innerWidth / innerHeight
-    samples = elapsed = good = 0
+    samples = elapsed = slow = good = 0
   }
   button.onclick = () => {
     const modes = Object.keys(profiles)
@@ -58,9 +60,17 @@ export function display(renderer, cam) {
       const ratio = renderer.getPixelRatio()
       const floor = Math.min(cap, Math.max(0.65, cap * 0.5))
       good = avg < goal * 1.09 ? good + 1 : 0
-      if (avg > goal * 1.38 && ratio > floor)
+      // If downscaling alone cannot keep up, trim distant scenery in Auto.
+      // Two slow windows avoid reacting to a single hitch during a collision.
+      slow = avg > goal * 1.38 ? slow + 1 : 0
+      if (quality === profiles.AUTO && slow >= 2) quality = reducedAuto
+      if (quality === reducedAuto && good >= 4) {
+        quality = profiles.AUTO
+        good = 0
+      }
+      if (slow && ratio > floor)
         renderer.setPixelRatio(Math.max(floor, ratio * 0.82))
-      else if (good >= 3 && ratio < cap) {
+      else if (quality !== reducedAuto && good >= 3 && ratio < cap) {
         renderer.setPixelRatio(Math.min(cap, ratio * 1.1))
         good = 0
       }

@@ -10,7 +10,8 @@ import {
   clamp,
 } from '../src/race.js'
 import { levels, models, passed } from '../src/stages.js'
-assert.equal(levels.length, 50)
+assert.equal(levels.length, 100)
+assert.equal(new Set(levels.map((l) => l.course)).size, 100)
 assert.equal(models.length, 7)
 const signatures = new Set()
 const tilt = process.argv.includes('--tilt')
@@ -60,7 +61,12 @@ function driver(r) {
 }
 for (let id = 0; id < levels.length; id++) {
   setStage(id)
-  const metres = 2600 + 150 * id
+  const metres = id < 50 ? 2600 + 150 * id : 10400 + 400 * (id - 50)
+  assert.equal(stage.sectors, id < 50 ? 4 : 10)
+  for (let i = 1; i < stage.sectors; i++) {
+    const gate = (finish * i) / stage.sectors
+    assert.ok(stage.ramps.every((r) => gate < r.s - 46 || gate > r.s + 185))
+  }
   assert.equal(stage.km, metres / 1000)
   let measured = 0
   for (let s = 0; s < finish; s++) {
@@ -82,7 +88,7 @@ for (let id = 0; id < levels.length; id++) {
     assert.ok(r.bottles.every((p) => p.s < finish && Math.abs(p.x) < 8))
     assert.ok(finish - r.bottles.at(-1).s < 194)
     let maxGear = 0
-    while (r.s < finish && r.time < 210) {
+    while (r.s < finish && r.time < Math.max(210, metres / 36)) {
       r.step(1 / 60, driver(r))
       maxGear = Math.max(maxGear, r.gear)
       assert.ok(r.charge >= 0 && r.charge <= 100 && Math.abs(r.x) <= 9.2)
@@ -100,13 +106,13 @@ for (let id = 0; id < levels.length; id++) {
       ])
     else wins++
     assert.ok(r.s >= finish && maxGear >= 3)
-    r.time = 200
+    r.time = 1000
     r.picked = 0
     r.driftMetres = 0
     r.rank = 5
     assert.equal(passed(r), false)
   }
 }
-assert.equal(signatures.size, 50)
+assert.equal(signatures.size, levels.length)
 console.log(wins, 'clears. Failed runs', failures.length, failures.slice(0, 10))
 assert.equal(failures.length, 0)

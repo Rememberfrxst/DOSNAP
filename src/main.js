@@ -1,3 +1,4 @@
+import { feedback } from './game-button.js'
 import { ImpactClock } from './impact.js'
 import { daylight } from './daylight.js'
 import { finishPose, finishCamera, confetti, duration } from './finish.js'
@@ -6,7 +7,7 @@ import { drivingInput } from './controls.js'
 import { createTilt } from './tilt.js'
 import { menu as setupMenu, prefs, save, idLabel } from './menu.js'
 import { Sound } from './audio.js'
-import { passed, objective, stars } from './stages.js'
+import { levels, passed, objective, stars } from './stages.js'
 import { phone as mobile, display, touchControls } from './mobile.js'
 import * as T from 'three'
 import { Race, finish, clamp, heading, grade, setStage, stage } from './race.js'
@@ -171,7 +172,8 @@ function finishRace() {
     ' KO   •   ' +
     race.jumps +
     ' JUMPS'
-  $('resume').textContent = clear && stage.id < 49 ? 'NEXT LEVEL' : 'RACE AGAIN'
+  $('resume').textContent =
+    clear && stage.id + 1 < levels.length ? 'NEXT LEVEL' : 'RACE AGAIN'
   finale = 0
   $('crossing').textContent =
     'P' + race.rank + ' / 5    •    ' + clock(race.time)
@@ -181,17 +183,13 @@ function finishRace() {
 function skipFinish() {
   if (mode === 'celebrate') change('finish')
 }
-document.addEventListener('click', (e) => {
-  if (!e.target.closest('button') || e.target.closest('#touch, #sound')) return
-  sound.open()
-  sound.click()
-})
+feedback(sound, prefs)
 $('skip').onclick = skipFinish
 $('start').onclick = $('restart').onclick = start
 $('pause').onclick = pause
 $('resume').onclick = () => {
   if (mode === 'finish') {
-    if (passed(race) && stage.id < 49) select(stage.id + 1)
+    if (passed(race) && stage.id + 1 < levels.length) select(stage.id + 1)
     start()
   } else pause()
 }
@@ -373,8 +371,8 @@ async function init() {
       race.step(tick, controls)
       if (race.crash) impactClock.reset()
       else if (cinematic && race.takedowns > before) impactClock.start()
-      const gate = Math.floor((4 * race.s) / finish)
-      if (gate > race.sector && gate < 4) {
+      const gate = Math.floor((stage.sectors * race.s) / finish)
+      if (gate > race.sector && gate < stage.sectors) {
         race.sector = gate
         race.split = clock(race.time)
         race.splitUntil = race.time + 1.25
@@ -420,7 +418,9 @@ async function init() {
         (showcase
           ? rotate + 0.86 + 0.05 * Math.sin(t * 0.42)
           : 0.565 + 0.057 * Math.sin(t * 0.38))
-      const radius = portrait ? 7.46 : Math.max(6.58, 11.68 / cam.aspect)
+      const radius = portrait
+        ? 7.46
+        : Math.max(6.58, (showcase ? 12.95 : 11.68) / cam.aspect)
       cam.fov = portrait
         ? (2 * Math.atan(0.46 / cam.aspect) * 180) / Math.PI
         : 41
@@ -434,7 +434,9 @@ async function init() {
         innerWidth,
         innerHeight,
         portrait ? 0 : -innerWidth * 0.146,
-        portrait ? -innerHeight * (showcase ? 0.231 : 0.168) : 0,
+        portrait
+          ? -innerHeight * (showcase ? 0.21 : 0.12)
+          : innerHeight * 0.073,
         innerWidth,
         innerHeight,
       )

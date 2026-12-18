@@ -52,4 +52,4 @@ for (const stage of levels) {
   assert.equal(project(race, true).revision, old)
   assert.ok(project(race, false).revision > old)
 }
-console.log(cases, 'live and full map layouts passed across all 50 routes')
+console.log(cases, 'live and full map layouts passed across all 100 routes')

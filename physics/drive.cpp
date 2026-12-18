@@ -38,7 +38,8 @@ struct Item {
 struct Ramp {
   double s, x, width, run, rise, launch;
 };
-constexpr int maxRamps = 32;
+// 30 km at minimum 345 m ramp and 96 m bottle spacing, plus headroom.
+constexpr int maxRamps = 96;
 static Ramp decks[maxRamps];
 API(ramps) Ramp *ramps() { return decks; }
 API(rampCapacity) int rampCapacity() { return maxRamps; }
@@ -50,7 +51,8 @@ struct Sample {
 };
 static Driver driver;
 static Opponent bots[4];
-constexpr int maxItems = 112, maxSamples = 5184;
+// One sample every two metres, with room for the rival lookahead.
+constexpr int maxItems = 320, maxSamples = 15104;
 static Item items[maxItems];
 API(itemCapacity) int itemCapacity() { return maxItems; }
 API(sampleCapacity) int sampleCapacity() { return maxSamples; }

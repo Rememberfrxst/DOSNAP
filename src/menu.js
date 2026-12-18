@@ -1,5 +1,7 @@
+import { GameButton, glyph } from './game-button.js'
+import { picker, dismiss } from './picker.js'
 import { defaultRange } from './controls.js'
-import { levels, models, regions } from './stages.js'
+import { levels, models, regions, enduranceStart, modes } from './stages.js'
 const $ = (id) => document.getElementById(id),
   body = document.body
 const defaults = {
@@ -7,6 +9,8 @@ const defaults = {
   car: 0,
   paint: models.map(() => null),
   auto: false,
+  haptics: true,
+  career: false,
   steering: 'Buttons',
   range: defaultRange,
   controlsVersion: 9,
@@ -104,16 +108,45 @@ export function menu(actions) {
   let zone = 0,
     tab = 'Driving',
     drag = 0
+  // Stock paint replaces its nearest palette shade, avoiding near duplicates.
   const paints = [
     0xff4412, 0xffc529, 0x2178ee, 0x00af94, 0xb146eb, 0xe5ebff, 0x21283a,
   ]
+  const nav = [...document.querySelectorAll('nav button')]
+  const reduced = matchMedia('(prefers-reduced-motion:reduce)')
+  let oldTab = 0
+  const tokens = getComputedStyle(document.documentElement)
+  const duration = parseFloat(tokens.getPropertyValue('--transition'))
+  const easing = tokens.getPropertyValue('--ease').trim()
+  function motion(node, frames) {
+    if (!reduced.matches) node.animate(frames, { duration, easing })
+  }
+  function locked(id) {
+    return (
+      prefs.career &&
+      id % modes.length !== 0 &&
+      !prefs.records[id]?.clear &&
+      !prefs.records[id - 1]?.clear
+    )
+  }
+  function mount() {
+    GameButton.mount(content)
+    for (const [i, b] of [
+      ...content.querySelectorAll(
+        '.events button, .choices button, .options > *, .swatches button',
+      ),
+    ].entries())
+      b.style.setProperty('--order', Math.min(i, 6))
+  }
   function refresh() {
     const lvl = levels[prefs.id],
       m = models[prefs.car]
     $('event').innerHTML =
       '<span></span>' +
       idLabel(prefs.id) +
-      ' / 50 &nbsp; • &nbsp; ' +
+      ' / ' +
+      levels.length +
+      ' &nbsp; • &nbsp; ' +
       lvl.mode.toUpperCase()
     const [first, last] = lvl.name.toUpperCase().split(' ')
     $('location').innerHTML = first + '<br><em>' + last + '</em>'
@@ -127,13 +160,15 @@ export function menu(actions) {
         (n, r) => n + (r.stars || (r.clear ? 1 : 0)),
         0,
       ) +
-      ' / 150'
+      ' / ' +
+      levels.length * 3
     $('currentCar').innerHTML =
       '<small>' +
       m.type.toUpperCase() +
       '</small>' +
       m.name.toUpperCase() +
       ' ›'
+    $('sound').setAttribute('aria-pressed', !prefs.mute)
     $('sound').classList.toggle('muted', prefs.mute)
     layout()
     body.dataset.map = prefs.map
@@ -142,13 +177,25 @@ export function menu(actions) {
     actions.tilt.sync()
   }
   function open(name) {
+    waiting = null
+    const switching = body.dataset.panel !== name
     drawer.hidden = false
+    nav.forEach((b) =>
+      b.setAttribute('aria-pressed', b.id === name.toLowerCase()),
+    )
+    if (switching)
+      motion(drawer.querySelector('.sheet'), [
+        { transform: 'translateX(28px)', opacity: 0 },
+        { transform: 'none', opacity: 1 },
+      ])
     body.dataset.panel = name
     $('panelTitle').textContent = name.toUpperCase()
     content.scrollTop = 0
+    content.parentElement.scrollTop = 0
     actions.release()
   }
   function close() {
+    if (dismiss()) return
     waiting = null
     if (body.classList.contains('editing')) {
       endEdit()
@@ -156,6 +203,12 @@ export function menu(actions) {
     }
     drawer.hidden = true
     delete body.dataset.panel
+    nav.forEach((b) => b.setAttribute('aria-pressed', 'false'))
+    if (body.dataset.mode === 'menu')
+      motion(document.querySelector('main'), [
+        { opacity: 0, translate: '-18px 0' },
+        { opacity: 1, translate: '0 0' },
+      ])
     refresh()
     save()
   }
@@ -163,31 +216,50 @@ export function menu(actions) {
     open('Garage')
     const m = models[prefs.car]
     const selected = prefs.paint[prefs.car] ?? m.color
+    const palette = paints.slice()
+    function closest(color) {
+      const distance = (shade) =>
+        [0, 8, 16].reduce(
+          (total, shift) =>
+            total + (((color >> shift) & 255) - ((shade >> shift) & 255)) ** 2,
+          0,
+        )
+      return palette.reduce(
+        (best, shade, i) =>
+          distance(shade) < distance(palette[best]) ? i : best,
+        0,
+      )
+    }
+    const slot = closest(m.color)
+    palette[slot] = m.color
+    // Keep the original paint accessible when migrating a v10 custom selection.
+    if (!palette.includes(selected))
+      palette[
+        closest(selected) === slot ? palette.length - 1 : closest(selected)
+      ] = selected
+    const stats = [
+      ['Top speed', Math.round(m.top * 3.6) + ' km/h', m.top / 108],
+      ['Acceleration', Math.round(m.drive * 5.2), m.drive * 0.052],
+      ['Grip', Math.round(m.grip * 81), m.grip * 0.81],
+    ]
     content.innerHTML = `<div id="showroom" aria-label="Drag to rotate the car"></div>
     <div class="spec"><small>${idLabel(prefs.car)} / ${idLabel(models.length - 1)} &nbsp; • &nbsp; ${m.type.toUpperCase()}</small>
     <h3>${m.name.toUpperCase()}</h3>
-    <p>${m.cyl} CYL &nbsp; · &nbsp; ${m.mass} KG &nbsp; · &nbsp; ${Math.round(m.top * 3.6)} KM/H</p>
-    ${[
-      ['Top speed', m.top * 0.94],
-      ['Acceleration', m.drive * 5.2],
-      ['Grip', m.grip * 81],
-    ]
-      .map(
-        ([label, value]) =>
-          `<div class="meter">${label}<i><b style="width:${value}%"></b></i></div>`,
-      )
-      .join('')}
-    <div class="swatches">${[...new Set([m.color, ...paints])].map((c) => `<button aria-label="Paint #${c.toString(16)}" data-color="${c}" style="--paint:#${c.toString(16).padStart(6, '0')}" class="${selected === c ? 'chosen' : ''}"></button>`).join('')}</div>
-    <div class="choices"><button id="prevCar" aria-label="Previous car">‹</button><button id="chooseCar">DRIVE THIS CAR</button><button id="nextCar" aria-label="Next car">›</button></div></div>`
+    <p>${m.cyl} CYL &nbsp; / &nbsp; ${m.mass} KG</p>
+    ${stats.map(([label, value, ratio]) => `<div class="meter"><span>${label}</span><i><b style="--ratio:${ratio}"></b></i><strong>${value}</strong></div>`).join('')}
+    <div class="swatches" role="group" aria-label="Paint">${palette.map((c) => `<button aria-label="Paint #${c.toString(16)}" aria-pressed="${selected === c}" data-color="${c}" style="--paint:#${c.toString(16).padStart(6, '0')}">${glyph('check')}</button>`).join('')}</div>
+    </div><div class="choices"><button id="prevCar" aria-label="Previous car">${glyph('prev')}</button><button class="primary" id="chooseCar">DRIVE THIS CAR ${glyph('check')}</button><button id="nextCar" aria-label="Next car">${glyph('next')}</button></div>`
+    mount()
     $('prevCar').onclick = () => switchCar(-1)
     $('nextCar').onclick = () => switchCar(1)
     $('chooseCar').onclick = close
-    content.querySelectorAll('[data-color]').forEach(
+    const colors = content.querySelectorAll('[data-color]')
+    colors.forEach(
       (b) =>
         (b.onclick = () => {
           prefs.paint[prefs.car] = +b.dataset.color
+          colors.forEach((c) => c.setAttribute('aria-pressed', b === c))
           save()
-          garage()
         }),
     )
     const room = $('showroom')
@@ -206,42 +278,118 @@ export function menu(actions) {
     prefs.car = (prefs.car + models.length + delta) % models.length
     save()
     garage()
+    motion($('race'), [
+      {
+        transform: 'scale(1.07) translateX(' + delta * 3 + '%)',
+        opacity: 0.42,
+      },
+      { transform: 'none', opacity: 1 },
+    ])
   }
   function events() {
     open('Levels')
     const area = regions[zone]
     const medals = Object.values(prefs.records).filter((r) => r.clear).length
-    content.innerHTML = `<div class="region">
-    <button id="prev" aria-label="Previous region">‹</button>
-    <select aria-label="Region" id="region">${regions.map((r, i) => `<option value="${i}" ${zone === i ? 'selected' : ''}>${idLabel(i)} &nbsp; ${r.name.toUpperCase()}</option>`).join('')}</select>
-    <button id="next" aria-label="Next region">›</button>
-   </div>
+    const long = zone * modes.length >= enduranceStart
+    content.innerHTML = `<div class="tourNav"><div class="tourPick" role="group" aria-label="Tour">
+    <button id="classic" aria-pressed="${!long}">CLASSIC <small>01–50</small></button>
+    <button id="endurance" aria-pressed="${long}">ENDURANCE <small>51–100</small></button>
+    </div><div class="region">
+    <button id="prev" aria-label="Previous region">${glyph('prev')}</button>
+    <button aria-label="Region" aria-haspopup="dialog" id="region" value="${zone}"><span class="regionNumber">${idLabel(zone)}</span>${area.name.toUpperCase()}${glyph('down')}</button>
+    <button id="next" aria-label="Next region">${glyph('next')}</button>
+   </div></div>
    <div class="events">${levels
      .slice(zone * 5, zone * 5 + 5)
      .map((l) => {
        const record = prefs.records[l.id]
-       return `<button data-level="${l.id}" class="${prefs.id === l.id ? 'selected' : ''}">
-       <small>${idLabel(l.id)} ${record?.clear ? '★'.repeat(record.stars || 1) : ''}</small>
-       ${trace(l)}<strong>${l.mode.toUpperCase()}</strong>
+       const done = record?.clear,
+         selected = prefs.id === l.id
+       const n = done ? record.stars || 1 : 0
+       return `<button data-level="${l.id}" data-sky="${l.sky}" aria-pressed="${selected}" class="${selected ? 'selected' : ''}" ${locked(l.id) ? 'disabled aria-label="Level ' + idLabel(l.id) + ' locked"' : ''}>
+       <small><b>${idLabel(l.id)}</b><span class="stars"><i>${'★'.repeat(n)}</i>${'★'.repeat(3 - n)}</span></small>
+       <span class="courseLine">${trace(l)}</span><strong>${l.mode.toUpperCase()}</strong>
        <em>${l.course} · ${l.sky}</em>
-       <span>${l.goal}</span>
-       <span>${l.km.toFixed(2)} km · ★ ${Math.ceil(l.km * 2)}</span>
-       <b>${record?.time ? 'PB ' + record.time.toFixed(2) + ' s' : '—'}</b>
-      </button>`
+       <span class="task">${l.goal}</span>
+       <span class="courseFacts">${l.km.toFixed(2)} km <b aria-label="${Math.ceil(l.km * 2)} bottles for the third star">${glyph('bottle')} ${Math.ceil(l.km * 2)}</b></span>
+       ${record?.time ? `<span class="best">PB ${record.time.toFixed(2)} s</span>` : ''}
+     </button>`
      })
      .join('')}</div>
-   <div class="details"><span>${area.name.toUpperCase()}  /  REGION ${idLabel(zone)}</span><span>${medals} / 50 CLEARED</span></div><p class="starHelp">★ Clear the goal &nbsp; +★ No wrecks &nbsp; +★ Collect the bottle count beside ★ on each level</p>`
+   <div class="details"><span>${medals} / ${levels.length} CLEARED</span><span class="starHelp"><i>★</i> Goal &nbsp; <i>★</i> No wrecks &nbsp; <i>★</i> Bottle target</span></div>
+   <div class="careerToggle"><button id="playMode" aria-haspopup="dialog">${prefs.career ? 'CAREER' : 'FREE PLAY'} ${glyph('down')}</button></div>`
+    mount()
+    $('playMode').onclick = () =>
+      picker(
+        $('playMode'),
+        'Level access',
+        [
+          [false, 'Free Play · All races open'],
+          [true, 'Career · Clear races in order per region'],
+        ],
+        prefs.career,
+        (v) => {
+          prefs.career = v
+          if (locked(prefs.id))
+            actions.select(prefs.id - (prefs.id % modes.length))
+          save()
+          events()
+        },
+      )
+    function chooseTour(tour) {
+      if (long === tour) return
+      const current = prefs.id >= enduranceStart
+      zone = Math.floor(
+        (current === tour ? prefs.id : tour ? enduranceStart : 0) /
+          modes.length,
+      )
+      events()
+    }
+    $('classic').onclick = () => chooseTour(false)
+    $('endurance').onclick = () => chooseTour(true)
     $('prev').onclick = () => {
-      zone = (zone + 9) % 10
+      zone = (zone + regions.length - 1) % regions.length
       events()
     }
     $('next').onclick = () => {
-      zone = (zone + 1) % 10
+      zone = (zone + 1) % regions.length
       events()
     }
-    $('region').onchange = (e) => {
-      zone = +e.target.value
-      events()
+    $('region').onclick = () =>
+      picker(
+        $('region'),
+        'Choose region',
+        regions.map((r, i) => [
+          i,
+          idLabel(i) +
+            '   ' +
+            r.name +
+            '   ·   ' +
+            (i * 5 + 1) +
+            '–' +
+            (i * 5 + 5),
+        ]),
+        zone,
+        (i) => {
+          zone = i
+          events()
+        },
+      )
+    const cards = content.querySelector('.events')
+    let start
+    cards.onpointerdown = (e) => {
+      start = { x: e.clientX, y: e.clientY }
+    }
+    cards.onpointercancel = () => {
+      start = null
+    }
+    cards.onpointerup = (e) => {
+      if (!start) return
+      const x = e.clientX - start.x,
+        y = e.clientY - start.y
+      start = null
+      if (Math.abs(x) > 46 && Math.abs(x) > 1.4 * Math.abs(y))
+        $(x < 0 ? 'next' : 'prev').click()
     }
     content.querySelectorAll('[data-level]').forEach(
       (b) =>
@@ -254,10 +402,17 @@ export function menu(actions) {
     )
   }
   function slider(key, label, min, max) {
-    return `<label>${label}<input type="range" min="${min}" max="${max}" data-opt="${key}" value="${prefs[key]}"><output>${prefs[key]}${key === 'range' ? '°' : '%'}</output></label>`
+    return `<label class="slider">${label}<span class="rail" style="--fill:${(prefs[key] - min) / (max - min)}"><input aria-label="${label}" type="range" min="${min}" max="${max}" data-opt="${key}" value="${prefs[key]}"></span><output>${prefs[key]}${key === 'range' ? '°' : '%'}</output></label>`
   }
+  const choices = new Map()
   function choice(key, label, values) {
-    return `<label>${label}<select data-opt="${key}">${values.map(([v, title]) => `<option value="${v}" ${v === prefs[key] ? 'selected' : ''}>${title}</option>`).join('')}</select></label>`
+    choices.set(key, { label, values })
+    const current = values.find(([v]) => v === prefs[key]) || values[0]
+    const segment = typeof current[0] === 'boolean' || key === 'side'
+    const control = segment
+      ? `<div class="segments" role="group" aria-label="${label}" data-opt="${key}">${values.map(([v, text]) => `<button data-value="${v}" aria-pressed="${v === current[0]}">${text}</button>`).join('')}</div>`
+      : `<button class="choice" data-opt="${key}" aria-haspopup="dialog" aria-label="${label}" value="${current[0]}"><b>${current[1]}</b>${glyph('down')}</button>`
+    return `<div class="setting"><span>${label}</span>${control}</div>`
   }
   function settings() {
     open('Settings')
@@ -313,6 +468,10 @@ export function menu(actions) {
           ['Left', 'Left'],
           ['Right', 'Right'],
         ]) +
+        choice('haptics', 'Tap vibration', [
+          [true, 'On'],
+          [false, 'Off'],
+        ]) +
         slider('size', 'Button size', 78, 120) +
         '<button id="editLayout">MOVE BUTTONS</button>',
       Keys:
@@ -332,7 +491,18 @@ export function menu(actions) {
         slider('engine', 'Engine', 0, 100) +
         slider('effects', 'Effects', 0, 100),
     }
-    content.innerHTML = `<div class="tabs">${tabs.map((t) => `<button class="${tab === t ? 'chosen' : ''}" data-tab="${t}">${t}</button>`).join('')}</div><div class="options">${options[tab]}</div><button id="defaults">RESET SETTINGS</button>`
+    content.innerHTML = `<div class="tabs" role="group" aria-label="Settings category">${tabs.map((t) => `<button class="${tab === t ? 'chosen' : ''}" aria-pressed="${t === tab}" data-tab="${t}">${t}</button>`).join('')}</div><div class="options">${options[tab]}</div><button id="defaults">RESET SETTINGS</button>`
+    mount()
+    const index = tabs.indexOf(tab)
+    const underline = document.createElement('i')
+    underline.className = 'underline'
+    content.querySelector('.tabs').append(underline)
+    underline.style.transform = 'translateX(' + index * 100 + '%)'
+    motion(underline, [
+      { transform: 'translateX(' + oldTab * 100 + '%)' },
+      { transform: underline.style.transform },
+    ])
+    oldTab = index
     if ($('tiltMode')) {
       $('tiltMode').onclick = () => {
         prefs.steering = 'Tilt'
@@ -357,23 +527,49 @@ export function menu(actions) {
           settings()
         }),
     )
-    content.querySelectorAll('[data-opt]').forEach(
-      (el) =>
-        (el.oninput = () => {
-          const key = el.dataset.opt
-          if (el.type === 'range') {
-            prefs[key] = +el.value
-            el.nextElementSibling.value =
-              el.value + (key === 'range' ? '°' : '%')
-          } else
-            prefs[key] =
-              typeof prefs[key] === 'boolean' ? el.value === 'true' : el.value
-          if (['side', 'auto'].includes(key)) prefs.layout = {}
-          refresh()
-          save()
-          actions.audio()
-        }),
-    )
+    for (const el of content.querySelectorAll('[data-opt]')) {
+      const key = el.dataset.opt
+      function apply(v) {
+        if ((key === 'side' || key === 'auto') && v !== prefs[key])
+          prefs.layout = {}
+        prefs[key] = v
+        refresh()
+        save()
+        actions.audio()
+      }
+      if (el.type === 'range') {
+        el.oninput = () => {
+          el.parentElement.style.setProperty(
+            '--fill',
+            (el.value - el.min) / (el.max - el.min),
+          )
+          el.parentElement.nextElementSibling.value =
+            el.value + (key === 'range' ? '°' : '%')
+          apply(+el.value)
+        }
+      } else {
+        const { label, values } = choices.get(key)
+        if (el.matches('button')) {
+          el.onclick = () =>
+            picker(el, label, values, prefs[key], (v) => {
+              el.value = v
+              el.querySelector('b').textContent = values.find(
+                ([key]) => key === v,
+              )[1]
+              apply(v)
+            })
+        } else {
+          const buttons = el.querySelectorAll('button')
+          buttons.forEach(
+            (b, i) =>
+              (b.onclick = () => {
+                buttons.forEach((c) => c.setAttribute('aria-pressed', b === c))
+                apply(values[i][0])
+              }),
+          )
+        }
+      }
+    }
     content.querySelectorAll('[data-bind]').forEach(
       (b) =>
         (b.onclick = () => {
@@ -459,6 +655,7 @@ export function menu(actions) {
         close()
         return
       }
+      if ($('picker').open) return
       if (waiting) {
         e.preventDefault()
         if (

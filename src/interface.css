@@ -1,0 +1,1354 @@
+/* Controls share a 48 dp hit box even when the artwork is smaller. */
+.gameButton {
+  position: relative;
+  min-height: var(--touch);
+  min-width: var(--touch);
+  transition: transform var(--press) ease-out;
+  touch-action: manipulation;
+}
+.gameButton svg {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+.gameButton:focus-visible {
+  outline: 2px solid var(--acid);
+  outline-offset: 2px;
+}
+.gameButton[data-variant='secondary'] {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: var(--md);
+  padding: 0 var(--space);
+  gap: var(--gap);
+  box-shadow: var(--hairline);
+}
+.gameButton[data-variant='secondary']:is([aria-pressed='true'], :active) {
+  color: var(--acid);
+  border-color: var(--acid);
+}
+.gameButton[data-variant='icon'],
+body[data-mode='menu'] #quality.gameButton {
+  width: var(--round);
+  height: var(--round);
+  min-width: var(--round);
+  border-radius: 50%;
+  border: 1px solid #bdd5ff42;
+  box-shadow: var(--float);
+  color: var(--paper);
+  background: var(--glass);
+  padding: 0;
+}
+.gameButton[data-variant='icon'] svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 2.4;
+}
+.gameButton[data-variant='icon']:active {
+  box-shadow: var(--halo);
+}
+body[data-mode='menu'] #quality.gameButton {
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10px;
+}
+#quality.gameButton svg {
+  width: 20px;
+  height: 18px;
+}
+body .gameButton[data-variant='primary'],
+#chooseCar.gameButton {
+  --shape: skewX(-8deg);
+  transform: var(--shape);
+  background: linear-gradient(
+    173deg,
+    var(--lemon) -24%,
+    var(--acid) 56%,
+    var(--gold)
+  );
+  box-shadow: var(--shine);
+  border-radius: var(--sm);
+  border: 0;
+  border-bottom: 3px solid var(--bronze);
+  color: var(--night);
+  font: var(--title);
+  font-size: clamp(22px, 3.3vw, 38px);
+  height: var(--foot);
+  padding-inline: 1em;
+  gap: 1em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-shadow: none;
+}
+.gameButton[data-variant='primary']::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #fff9, transparent);
+  animation: sweep var(--sweep) infinite;
+}
+@keyframes sweep {
+  0%,
+  72% {
+    transform: translateX(-130%) skew(-20deg);
+  }
+  100% {
+    transform: translateX(320%) skew(-20deg);
+  }
+}
+.gameButton[data-variant='primary'] svg {
+  height: 1.1em;
+  width: 1.16em;
+  stroke-width: 3;
+}
+@media (hover: hover) {
+  .gameButton:not(:disabled):hover {
+    border-color: var(--acid);
+  }
+}
+body .gameButton:is(:active, .active):not(:disabled, #routeMap) {
+  transform: translateY(4px) scale(0.95) var(--shape, translateX(0)) !important;
+  filter: brightness(1.16);
+}
+.gameButton:disabled {
+  filter: grayscale(1);
+  cursor: default;
+  color: var(--muted);
+}
+.gameButton .lock {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+  background: #060c18a8;
+  opacity: 1;
+}
+.lock svg {
+  width: 29px;
+  height: 29px;
+  color: white;
+}
+@keyframes enter {
+  from {
+    translate: 16px 0;
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    translate: 0 10px;
+    opacity: 0;
+  }
+}
+:is(.events, .swatches, .choices) button,
+.options > *,
+.menu nav button {
+  animation: rise var(--transition) var(--ease) backwards;
+  animation-delay: calc(var(--order, 0) * var(--beat));
+}
+nav button:nth-child(2) {
+  --order: 1;
+}
+nav button:nth-child(3) {
+  --order: 2;
+}
+/* Show the route and car on one stage, with the two thumb zones at the base. */
+body[data-mode='menu'] header {
+  top: var(--top);
+}
+body[data-mode='menu'] .vignette {
+  background:
+    linear-gradient(90deg, #040b1bf5, #0712279e 24%, transparent 63%),
+    linear-gradient(
+      0deg,
+      #040b1b 0%,
+      #040a19a3 15%,
+      transparent 38%,
+      transparent 71%,
+      #040a1955
+    );
+}
+.brand {
+  font-size: clamp(25px, 3.6vw, 48px);
+  letter-spacing: -0.018em;
+}
+#costars {
+  letter-spacing: 0.035em;
+  border-radius: var(--pill);
+  padding: 0.65em 1em;
+  background: #121b30b0;
+  font-size: clamp(12px, 1.4vw, 17px);
+}
+#event {
+  letter-spacing: 0.12em;
+  color: #ffdd8b;
+  gap: 0.75em;
+}
+#event span {
+  width: 2em;
+  height: 0.76em;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--acid) 0 0.38em,
+    transparent 0.38em 0.59em
+  );
+}
+body[data-mode='menu'] main {
+  top: 49%;
+  pointer-events: none;
+  animation: enter var(--transition) var(--ease);
+}
+#location {
+  font-size: min(14.7dvh, 10vw);
+  letter-spacing: -0.027em;
+  margin: 0.19em 0 0.21em;
+  line-height: 0.81;
+  filter: none;
+}
+#routeName {
+  font-size: clamp(12px, 1.6vw, 20px);
+  letter-spacing: 0.125em;
+}
+.meta {
+  color: #dfebff;
+  font-size: clamp(11px, 1.37vw, 17px);
+  letter-spacing: 0.06em;
+}
+.meta svg {
+  color: var(--acid);
+}
+footer.menu {
+  bottom: var(--base);
+  z-index: 9;
+  gap: var(--gap);
+  pointer-events: none;
+}
+footer button,
+footer nav {
+  pointer-events: auto;
+}
+body[data-panel] footer.menu {
+  visibility: visible;
+}
+body[data-panel] .launch {
+  display: none;
+}
+.menu nav {
+  display: flex;
+  height: var(--foot);
+  border-radius: var(--pill);
+  border: 1px solid #dbe8ff3d;
+  box-shadow: var(--float);
+  background: linear-gradient(#1c2a43ed, #0a1428fa);
+  padding: 3px 6px;
+  gap: 2px;
+}
+.menu nav .gameButton {
+  display: flex;
+  gap: 0.48em;
+  flex-direction: row;
+  padding: 0 0.98em;
+  border-radius: var(--pill);
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid transparent;
+  font: var(--big);
+  font-size: clamp(15px, 1.95vw, 24px);
+  letter-spacing: 0.03em;
+  min-height: var(--touch);
+  height: 100%;
+}
+.menu nav svg {
+  width: 1.36em;
+  height: 1.36em;
+  stroke-width: 1.8;
+}
+.menu nav .gameButton[aria-pressed='true'] {
+  color: var(--acid);
+  background: #ffcb5c12;
+  border-color: #ffcb5c80;
+}
+.menu nav [aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  width: 54%;
+  background: var(--acid);
+  box-shadow: 0 -2px 10px #ffc85c99;
+}
+.launch,
+.choices {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 34px);
+}
+.launch #start {
+  gap: 0.3em;
+  padding: 0 0.64em 0 0.82em;
+  margin: 0 4px 0 0;
+  justify-content: space-between;
+  width: clamp(175px, 25.5vw, 360px);
+}
+#currentCar {
+  min-height: var(--foot);
+  line-height: 1;
+  flex-direction: column;
+  align-items: end;
+  gap: 5px;
+  font-size: clamp(18px, 2.75vw, 32px);
+  border: none;
+  white-space: nowrap;
+  padding: 0;
+}
+#currentCar small {
+  color: var(--acid);
+  letter-spacing: 0.11em;
+  font-size: clamp(10px, 1.2vw, 14px);
+}
+#drawer {
+  --railTop: calc(var(--round) + clamp(9px, 3dvh, 30px));
+  background:
+    radial-gradient(ellipse at 85% 0%, #1b3051c9, transparent 55%),
+    linear-gradient(115deg, #0c1428f7, #060c19f7);
+  padding: var(--top) var(--pad) var(--base);
+  overflow: hidden;
+}
+#drawer .sheet {
+  max-width: 1440px;
+  position: relative;
+  margin: auto;
+  height: 100%;
+}
+#drawer .heading {
+  height: var(--round);
+  margin: 0;
+}
+#drawer .heading h2 {
+  color: var(--paper);
+  font-size: clamp(29px, 4.65vw, 56px);
+  letter-spacing: -0.01em;
+}
+#drawer .heading h2::before {
+  content: '';
+  display: inline-block;
+  width: 0.19em;
+  height: 0.72em;
+  background: var(--acid);
+  margin-right: 0.26em;
+  transform: skewX(-16deg);
+}
+#closePanel {
+  z-index: 2;
+}
+#content {
+  touch-action: pan-y;
+}
+body:not([data-mode='menu']) #drawer {
+  --foot: 0px;
+}
+/* Level catalogue */
+.tourNav {
+  position: absolute;
+  left: 18%;
+  right: calc(var(--round) + 2vw);
+  top: 0;
+  height: var(--round);
+  gap: var(--gap);
+  margin: 0;
+}
+.tourPick {
+  padding: 3px;
+  background: #071123;
+  border-radius: var(--md);
+}
+.tourPick button {
+  font-size: clamp(15px, 1.82vw, 24px);
+  min-height: var(--touch);
+  padding: 0 0.85em;
+  letter-spacing: 0.018em;
+}
+.tourPick small {
+  font-size: 0.7em;
+  letter-spacing: 0;
+}
+.region {
+  min-width: 0;
+}
+.region #region {
+  width: auto;
+  letter-spacing: 0.02em;
+  font: var(--title);
+  font-size: clamp(16px, 2vw, 25px);
+  min-width: 0;
+  gap: var(--gap);
+  white-space: nowrap;
+  padding: 0 0.88em;
+}
+#region svg,
+.choice svg,
+.careerToggle svg {
+  color: var(--acid);
+  width: 18px;
+  height: 18px;
+}
+.events {
+  margin: clamp(9px, 3dvh, 30px) 0 0;
+  gap: clamp(6px, 1.3vw, 20px);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  touch-action: pan-y;
+  height: calc(
+    100dvh - var(--top) - var(--base) - var(--foot) - var(--railTop) -
+      clamp(39px, 11dvh, 85px)
+  );
+}
+.events .gameButton {
+  justify-content: flex-start;
+  min-height: 0;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  padding: clamp(8px, 1.32vw, 22px);
+  gap: clamp(3px, 1.24dvh, 15px);
+  background: linear-gradient(150deg, #243552, #101c31 86%);
+  border: 1px solid var(--line);
+  color: var(--paper);
+  box-shadow: var(--float);
+  border-radius: var(--md);
+}
+.events .gameButton.selected {
+  border-color: var(--lemon);
+  color: #0a1121;
+  background: linear-gradient(147deg, #ffe195, #ffbf44);
+  box-shadow: 0 4px 14px #ffcb5c20;
+}
+.events .gameButton:disabled .courseLine {
+  filter: blur(2px);
+}
+.events .gameButton:active:not(:disabled) {
+  translate: 0 -8px;
+}
+.events .gameButton:focus-visible {
+  outline-offset: 1px;
+}
+.events .gameButton small,
+.courseFacts,
+.details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  letter-spacing: 0.045em;
+}
+.events .gameButton small b {
+  font: var(--title);
+  font-size: clamp(20px, 3.1vw, 41px);
+}
+.events .gameButton span {
+  opacity: 1;
+}
+.events .gameButton .stars {
+  font-size: clamp(13px, 1.75vw, 24px);
+  color: #afc9ec48;
+}
+.events .selected .stars {
+  color: #4029004a;
+}
+.stars i,
+.starHelp i {
+  font-style: normal;
+  color: var(--acid);
+  text-shadow: 0 0 7px #ffbb3580;
+}
+.selected .stars i {
+  color: #131a2d;
+  text-shadow: 0 0 6px #fff3cc;
+}
+.courseLine {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 12px;
+  background:
+    repeating-linear-gradient(90deg, #bed8ff0b 0 1px, transparent 1px 13px),
+    repeating-linear-gradient(#bed8ff0b 0 1px, transparent 1px 13px);
+}
+.events .gameButton .trace {
+  height: min(8dvh, 100%);
+  color: var(--cyan);
+  width: 100%;
+}
+.events .gameButton.selected .trace {
+  color: #1a2233;
+}
+.events .gameButton strong {
+  letter-spacing: 0.004em;
+  font-size: clamp(15px, 2.4vw, 34px);
+  margin: 0;
+  white-space: nowrap;
+}
+.events .gameButton em,
+.events .task,
+.events .courseFacts,
+.events .best {
+  font-size: clamp(10px, 1.31vw, 17px);
+  white-space: nowrap;
+}
+.events .gameButton em {
+  color: #c6d5ec;
+}
+.events .gameButton.selected em {
+  color: #503815;
+}
+.events .courseFacts {
+  margin-top: auto;
+  border-top: 1px solid #bfd2ff32;
+  padding-top: 1.5dvh;
+}
+.events .selected .courseFacts {
+  border-color: #593b1c40;
+}
+.events .courseFacts b {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--acid);
+  font-size: inherit;
+}
+.events .selected .courseFacts b {
+  color: inherit;
+}
+.events .best {
+  margin-top: -0.15em;
+}
+.details {
+  margin: 1.9dvh 0;
+  color: #b9cce8;
+  font-size: clamp(10px, 1.3vw, 15px);
+}
+.details .starHelp {
+  margin: 0;
+  font-size: inherit;
+  color: inherit;
+}
+.careerToggle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: var(--foot);
+  display: flex;
+  align-items: center;
+}
+.careerToggle button {
+  gap: 12px;
+  padding: 0 1em;
+  border-radius: var(--pill);
+  border: 1px solid var(--line);
+  background: var(--glass);
+  font: var(--title);
+  font-size: clamp(16px, 1.95vw, 24px);
+}
+
+.events .courseFacts b svg {
+  width: 1.1em;
+  height: 1.1em;
+  stroke-width: 2.4;
+}
+.events .gameButton .lock {
+  border-radius: var(--md);
+}
+#skip.gameButton,
+#editBar button.gameButton,
+#editLayout.gameButton,
+#defaults.gameButton,
+.calibrate .gameButton {
+  min-height: var(--touch);
+}
+#editBar #saveLayout {
+  height: var(--touch);
+  margin: 0;
+  padding-inline: 1.1em;
+  font-size: 17px;
+}
+#drawer .options #editLayout {
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+#chooseCar {
+  margin: 0;
+  width: auto;
+}
+#overlay #resume {
+  justify-content: center;
+}
+#currentCar {
+  background: none;
+}
+#drawer .region :is(#prev, #next) svg {
+  width: 29px;
+  height: 29px;
+}
+@media (orientation: landscape) and (max-width: 615px) {
+  .tourNav .region {
+    gap: 3px;
+  }
+  .tourNav .region #region {
+    font-size: 13px;
+    padding: 0 0.35em;
+  }
+  .tourPick button small,
+  .regionNumber {
+    display: none;
+  }
+  #drawer #chooseCar {
+    font-size: 17px;
+  }
+  .events .gameButton strong {
+    font-size: 2.32vw;
+  }
+  .events .gameButton .task,
+  .events .gameButton em {
+    font-size: 1.49vw;
+  }
+}
+@media (orientation: landscape) and (max-height: 335px) {
+  .events .gameButton .courseFacts {
+    padding-top: 3px;
+  }
+  .events .gameButton .best {
+    font-size: 9px;
+  }
+}
+/* Garage */
+body[data-panel='Garage'] #drawer {
+  background:
+    linear-gradient(90deg, #060d20f2 0, #081226bd 32%, transparent 61%),
+    linear-gradient(0deg, #05091bef, transparent 34%);
+}
+.spec {
+  width: min(42vw, 485px);
+  margin-top: clamp(8px, 3.5dvh, 58px);
+}
+.spec small {
+  color: var(--acid);
+  font-size: clamp(11px, 1.36vw, 16px);
+}
+.spec h3 {
+  font-size: clamp(31px, min(11.4dvh, 6.3vw), 80px);
+  margin: 1.6dvh 0 1dvh;
+  animation: enter var(--transition) var(--ease);
+}
+.spec p {
+  color: var(--muted);
+  letter-spacing: 0.07em;
+  margin: 0.9dvh 0 2dvh;
+}
+.spec .meter {
+  display: grid;
+  grid-template-columns: 28% 1fr auto;
+  gap: 9px;
+  margin: 1.5dvh 0;
+}
+.meter strong {
+  font-variant-numeric: tabular-nums;
+  min-width: 4.6em;
+  text-align: right;
+  color: #fff;
+}
+.spec .meter i {
+  width: 100%;
+  height: clamp(6px, 1.5dvh, 10px);
+  overflow: hidden;
+  transform: skewX(-12deg);
+}
+.meter i b {
+  transform-origin: 0 50%;
+  transform: scaleX(var(--ratio));
+  animation: meterFill var(--meter) var(--ease);
+  background: linear-gradient(90deg, var(--gold), var(--lemon));
+}
+.meter i::after {
+  position: absolute;
+  content: '';
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(10% - 2px),
+    #101827 0 10%
+  );
+}
+@keyframes meterFill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.spec .swatches {
+  margin: 1.85dvh -4px 0;
+  gap: 0;
+}
+.spec .swatches button {
+  width: clamp(48px, 5.6vw, 68px);
+  aspect-ratio: 1;
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+.swatches button::before {
+  content: '';
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  border: 1px solid #ffffff52;
+  background:
+    linear-gradient(150deg, #fff5, transparent 45%, #0003), var(--paint);
+}
+.swatches button[aria-pressed='true']::before {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.swatches svg {
+  display: none;
+  position: relative;
+  background: #050e21b0;
+  color: white;
+  border-radius: 50%;
+  width: 21px;
+  height: 21px;
+  padding: 2px;
+  stroke-width: 3;
+}
+.swatches [aria-pressed='true'] svg {
+  display: block;
+}
+.choices {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  gap: clamp(10px, 1.5vw, 25px);
+  height: var(--foot);
+}
+#chooseCar.gameButton {
+  font-size: clamp(19px, 2.6vw, 36px);
+  gap: 0.6em;
+  padding: 0 0.86em;
+}
+#showroom {
+  inset: 15% 0 20% 45%;
+}
+/* Settings. Keep tabs and back reachable while the rows scroll. */
+[data-panel='Settings'] #drawer .sheet {
+  max-width: 1180px;
+}
+[data-panel='Settings'] #content {
+  height: calc(100% - var(--foot) - var(--round) - 2.5dvh);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-color: #557490 transparent;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+[data-panel='Settings'] .tabs {
+  display: flex;
+  position: absolute;
+  height: var(--round);
+  left: 24%;
+  right: calc(var(--round) + 3vw);
+  top: 0;
+  margin: 0;
+  align-items: center;
+  gap: 0;
+}
+.tabs .gameButton {
+  letter-spacing: 0.03em;
+  font: var(--title);
+  font-size: clamp(17px, 2.2vw, 28px);
+  padding: 0;
+  border: none;
+  color: var(--muted);
+}
+.tabs .chosen {
+  color: var(--acid);
+}
+.tabs .underline {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 25%;
+  height: 3px;
+  background: var(--acid);
+  box-shadow: 0 -2px 10px #ffcb5c50;
+}
+#drawer .options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 clamp(18px, 4vw, 56px);
+  margin: 0;
+  background: none;
+  padding: 2dvh 2px 8px;
+}
+.options .steerModes,
+.options .calibrate,
+.options .bindings,
+.options p,
+.options #editLayout {
+  grid-column: 1/-1;
+}
+.options .setting,
+.options .slider,
+.options .bindings button {
+  font-size: clamp(12px, 1.57vw, 18px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  min-height: clamp(56px, 10dvh, 81px);
+  gap: var(--gap);
+}
+.options .slider {
+  display: grid;
+  grid-template-columns: 36% 1fr auto;
+}
+.options .rail {
+  touch-action: none;
+  position: relative;
+  height: var(--touch);
+  min-width: 0;
+  display: block;
+}
+.rail::before,
+.rail::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 3px);
+  height: 6px;
+  border-radius: 4px;
+  left: 0;
+  right: 0;
+}
+.rail::before {
+  background:
+    repeating-linear-gradient(90deg, #c2d8ff61 0 2px, transparent 2px 10%),
+    #35445b;
+}
+.rail::after {
+  background: var(--acid);
+  transform: scaleX(var(--fill));
+  transform-origin: left;
+  pointer-events: none;
+}
+.rail input {
+  z-index: 1;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  appearance: none;
+  background: none;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.rail input::-webkit-slider-thumb {
+  appearance: none;
+  width: 25px;
+  height: 25px;
+  background: var(--lemon);
+  border: 4px solid var(--acid);
+  border-radius: 50%;
+  box-shadow: 0 2px 6px #0006;
+}
+.rail input::-moz-range-thumb {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--acid);
+}
+.options .slider output {
+  font-size: inherit;
+  text-align: center;
+  padding: 0.39em 0;
+  border-radius: var(--sm);
+  width: 4em;
+  background: #ffcb5c1a;
+  color: var(--acid);
+}
+.choice {
+  width: 51%;
+  padding: 0 12px;
+  gap: 3px;
+  justify-content: space-between;
+  color: var(--paper);
+  text-align: left;
+  border-radius: var(--sm);
+  border: 1px solid var(--line);
+  background: #24355096;
+}
+.choice b {
+  font-weight: 700;
+}
+.segments,
+.options .steerModes {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--md);
+  background: #0a1325;
+  padding: 3px;
+  gap: 2px;
+}
+.segments {
+  min-width: 51%;
+}
+.segments button,
+.steerModes .gameButton {
+  color: var(--muted);
+  flex: 1;
+  min-height: var(--touch);
+  padding: 0 0.45em;
+  border-radius: 9px;
+}
+.steerModes .gameButton {
+  font-size: clamp(14px, 1.8vw, 20px);
+}
+.segments [aria-pressed='true'],
+.steerModes .chosen {
+  background: linear-gradient(175deg, #ffdc8e, var(--acid));
+  color: var(--night);
+  box-shadow: var(--hairline);
+}
+#defaults {
+  margin: 8px 0 0;
+  padding: 0 1em;
+  border: 1px solid var(--line);
+  border-radius: var(--md);
+  background: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+#drawer .options #editLayout {
+  margin: var(--space) 0 0;
+  color: var(--acid);
+}
+#picker {
+  border: none;
+  background: transparent;
+  inset: 0;
+  margin: 0;
+  padding: var(--top) var(--pad) var(--base);
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  max-width: none;
+  color: white;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+#picker[open] {
+  display: grid;
+  justify-content: end;
+  align-items: start;
+}
+#picker::backdrop {
+  background: #020713a1;
+}
+.pickSheet {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--top) - var(--base));
+  width: min(460px, 90vw);
+  border: 1px solid #ccdbff4a;
+  border-radius: var(--lg);
+  box-shadow: var(--float);
+  background: linear-gradient(140deg, #1a2c48fc, #0c162afc);
+  overflow: hidden;
+  animation: enter var(--transition) var(--ease);
+}
+.pickHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 0 0 0 18px;
+}
+.pickHead h2 {
+  font: var(--title);
+  font-size: 27px;
+  text-transform: uppercase;
+  color: white;
+  margin: 0;
+}
+#pickList {
+  display: grid;
+  overflow: auto;
+  padding: var(--gap);
+  scrollbar-width: thin;
+  scrollbar-color: #476083 transparent;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#pickList button {
+  justify-content: space-between;
+  font-size: clamp(14px, 1.65vw, 19px);
+  text-align: left;
+  min-height: 54px;
+  border-bottom: 1px solid var(--line);
+  padding: 0 var(--space);
+  white-space: pre-wrap;
+}
+#pickList button[aria-pressed='true'] {
+  border-radius: 9px;
+  color: var(--acid);
+  background: #ffcb5c12;
+}
+#pickList button svg {
+  width: 22px;
+  stroke-width: 3;
+}
+#picker.leaving .pickSheet {
+  animation: out var(--exit) ease-in forwards;
+  pointer-events: none;
+}
+@keyframes out {
+  to {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+@media (orientation: landscape) {
+  body[data-mode='run'] #condition {
+    top: calc(var(--hud-top) + max(var(--round), var(--hud-height)) + 1px);
+    line-height: 1.35;
+  }
+}
+#overlay .gameButton[data-variant='secondary'] {
+  font: var(--title);
+  font-size: clamp(16px, 2.15vw, 24px);
+}
+#overlay #resume {
+  font-size: clamp(22px, 3.1vw, 34px);
+  width: min(82vw, 11em);
+}
+#overlay #summary {
+  color: #dde9ff;
+  font-size: clamp(12px, min(3.6dvh, 1.76vw), 20px);
+}
+#overlay #summary::first-line {
+  color: var(--acid);
+}
+#drawer .options .slider output {
+  font-variant-numeric: tabular-nums;
+}
+#drawer .setting button,
+#drawer .tabs button {
+  min-height: var(--touch);
+}
+#drawer .tabs button {
+  min-width: var(--touch);
+}
+#drawer .spec h3 {
+  white-space: nowrap;
+}
+#drawer .swatches button {
+  flex-shrink: 0;
+}
+#drawer .events button {
+  transition:
+    transform var(--press),
+    translate var(--press);
+}
+#drawer #region.gameButton {
+  height: var(--touch);
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  .spec {
+    width: 40vw;
+  }
+  .spec .meter {
+    grid-template-columns: 30% 1fr auto;
+    font-size: 11px;
+  }
+}
+
+#overlay > div {
+  max-width: 800px;
+  width: 94%;
+  animation: rise var(--transition) var(--ease);
+}
+#overlay .gameButton {
+  margin: 6px 5px;
+  display: inline-flex;
+  min-height: var(--touch);
+  vertical-align: middle;
+}
+#overlay #resume {
+  display: flex;
+  margin: 8px auto;
+}
+#overlay .tag {
+  font-size: 12px;
+}
+#overlay #title {
+  font-size: clamp(34px, 10vh, 70px);
+}
+#overlay p {
+  margin: 8px 0;
+}
+body[data-mode='run'] .stats {
+  left: calc(var(--pad) + max(var(--hud-height), var(--round)) + 4px);
+}
+body[data-mode='run'] #pause {
+  width: var(--round);
+  height: var(--round);
+  border-radius: 50%;
+  background: var(--glass);
+}
+#touch button {
+  min-height: var(--touch);
+  min-width: var(--touch);
+}
+@media (max-width: 900px) {
+  .tourPick small {
+    display: none;
+  }
+  .menu nav .gameButton {
+    padding-inline: 0.8em;
+  }
+  .tourNav {
+    left: 18%;
+  }
+  .tourNav .region {
+    gap: 5px;
+  }
+  .spec .meter {
+    grid-template-columns: 27% 1fr auto;
+  }
+}
+@media (max-width: 760px) {
+  .launch #currentCar small {
+    display: none;
+  }
+  .menu nav .gameButton {
+    font-size: 14px;
+    padding: 0 0.5em;
+    gap: 5px;
+  }
+  .tourNav .tourPick button {
+    padding: 0 0.6em;
+  }
+  .tourNav {
+    left: 18%;
+  }
+  .tourNav #region {
+    font-size: 15px;
+    padding: 0 0.45em;
+  }
+  .events .gameButton strong {
+    font-size: clamp(14px, 2.45vw, 18px);
+  }
+  .events .gameButton em {
+    font-size: clamp(9px, 1.39vw, 11px);
+  }
+  .events .gameButton {
+    padding: 7px;
+  }
+  .spec .meter {
+    grid-template-columns: 26% 1fr auto;
+  }
+  .options .slider {
+    grid-template-columns: 32% 1fr auto;
+  }
+}
+@media (max-width: 700px) {
+  .menu nav .gameButton {
+    font: 700 10px Barlow;
+    flex-direction: column;
+    padding: 0 1em;
+    gap: 3px;
+    letter-spacing: 0.03em;
+  }
+  .menu nav .gameButton svg {
+    width: 21px;
+    height: 21px;
+  }
+  .tourNav {
+    left: 18%;
+    right: 62px;
+  }
+  .tourNav .tourPick button {
+    padding: 0 0.42em;
+    font-size: 13px;
+  }
+  .tourNav .region #region {
+    font-size: 14px;
+    gap: 3px;
+  }
+  #drawer .heading h2 {
+    font-size: 4.35vw;
+  }
+  .spec .swatches {
+    margin-top: 8px;
+  }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  #drawer {
+    --railTop: calc(var(--round) + 8px);
+  }
+  .events {
+    margin-top: 8px;
+  }
+  .events .gameButton {
+    gap: 3px;
+  }
+  .spec {
+    margin-top: 4px;
+  }
+  .spec .meter {
+    margin: 4px 0;
+  }
+  .spec h3 {
+    margin: 0.1em 0;
+  }
+  .spec p {
+    margin: 4px 0;
+  }
+  .spec .swatches {
+    margin-top: 4px;
+  }
+  .details {
+    margin: 1vh 0;
+  }
+  #location {
+    font-size: min(14dvh, 9vw);
+  }
+}
+@media (orientation: portrait), (max-width: 518px) {
+  .menu nav .gameButton {
+    flex: 1;
+  }
+  .menu nav {
+    width: 100%;
+    height: 60px;
+  }
+  footer.menu {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .launch {
+    justify-content: space-between;
+  }
+  body[data-mode='menu'] main {
+    top: calc(var(--top) + 66px);
+    transform: none;
+  }
+  #location {
+    font-size: min(10dvh, 15vw);
+  }
+  .tools {
+    gap: 4px;
+  }
+  body[data-panel='Garage'] #drawer {
+    background: linear-gradient(#060b1bee, transparent 69%, #061025);
+  }
+  #drawer #content {
+    height: calc(100% - var(--foot) - 69px);
+    overflow: auto;
+  }
+  #drawer .spec {
+    width: 100%;
+    margin-top: 8px;
+  }
+  #drawer .spec h3 {
+    margin: 6px 0;
+    font-size: 36px;
+  }
+  #drawer .spec .meter {
+    margin: 6px 0;
+  }
+  #drawer .swatches {
+    margin-top: 6px;
+    overflow-x: auto;
+    touch-action: pan-x;
+  }
+  #showroom {
+    inset: 44% 0 21%;
+  }
+  .careerToggle,
+  .choices {
+    position: absolute;
+    bottom: calc(var(--foot) + 12px);
+    right: 0;
+  }
+  .choices {
+    justify-content: center;
+    width: 100%;
+  }
+  .tourNav {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .tourNav .region,
+  .tourNav .tourPick {
+    width: 100%;
+  }
+  .tourPick button,
+  .region #region {
+    flex: 1;
+  }
+  .events {
+    height: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .events .gameButton {
+    display: flex;
+    min-height: 158px;
+  }
+  .events .gameButton > * {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .events .gameButton em {
+    display: block;
+  }
+  .events .gameButton strong {
+    font-size: 19px;
+  }
+  .events .courseLine {
+    height: 26px;
+  }
+  .careerToggle {
+    position: static;
+    justify-content: center;
+    margin-bottom: 8px;
+  }
+  .details {
+    letter-spacing: 0;
+    font-size: 10px;
+  }
+  [data-panel='Settings'] .tabs {
+    position: sticky;
+    z-index: 3;
+    top: 0;
+    background: var(--navy);
+  }
+  #drawer .options {
+    grid-template-columns: 1fr;
+  }
+  .spec .swatches button {
+    flex: 0 0 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

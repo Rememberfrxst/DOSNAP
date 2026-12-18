@@ -1,18 +1,36 @@
-# DOSNAP · Redline Coast 10.0
+# DOSNAP · Redline Coast 11.0
 
-An offline arcade racer with seven original Blender cars, four rivals in each of 50 events across ten regions, touch and tilt steering, a live route map, 542 launch ramps, rival takedowns and collectible energy bottles.
+An offline arcade racer with seven original Blender cars, four rivals in each of 100 events across 20 regions, touch and tilt steering, a live route map, 2,403 launch ramps, rival takedowns and collectible energy bottles.
 
 [Download Android APK](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/downloads/Redline-Coast.apk) · [Download browser build](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/index.html) · [APK checksum](downloads/SHA256SUMS)
+
+[Watch the 18-second vertical trailer](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/art/dosnap-ad.mp4) · [Compare the four main screens](art/ui-comparison.jpg)
+
+The trailer uses the game renderer, a controlled test driver and custom camera positions. It includes an original electronic score and sound effects from the game. The video is separate from the offline download.
 
 ![Mobile gameplay](art/gameplay.png)
 
 ## Start racing
 
-**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 9. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
+**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 10. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
 
 **Browser** users can open the downloaded HTML in a modern browser with WebGL 2, WebAssembly and hardware acceleration. If local HTML is restricted, run `python3 -m http.server 3000` in the project folder and visit `http://localhost:3000`.
 
-**Upgrading from 5.0 through 9.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. The previous 15° setting and the stock 24° setting from 4.0 move to 9° once. Other saved angles stay unchanged. You can set 15° again in Driving. The old plain map gains car markers. A saved detailed panel, side preference or hidden map stays as selected. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
+**Upgrading from 5.0 through 10.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. The previous 15° setting and the stock 24° setting from 4.0 move to 9° once. Other saved angles stay unchanged. You can set 15° again in Driving. The old plain map gains car markers. A saved detailed panel, side preference or hidden map stays as selected. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
+
+## The new mobile menus
+
+| Screen | Previous layout | Now |
+| --- | --- | --- |
+| Home | Race button below the route description | Start Race at the lower right, with Garage, Levels and Settings grouped at the left |
+| Levels | One list of ten regions with a system dropdown | Classic and Endurance tabs, a region sheet, swipe navigation, route profiles, earned stars and bottle goals |
+| Garage | Unnumbered bars and small paint chips | Animated bars with values, seven checked paint options per model and a fixed Drive This Car button |
+| Settings | Native selectors and small range controls | Driving, Touch, Keys and Audio tabs, large switches, tick marks, numeric badges and in-game choice sheets |
+| Race and results | Individual controls and a blurred pause screen | Larger pause and action targets, icon buttons and a lightweight results overlay |
+
+**Free Play** is the default. All 100 races are open. For progression, open **Levels → Free Play → Career**. Each region starts with its first race available. Clearing a race unlocks the next one in that region. Previously cleared races remain available. Switching modes preserves stars and personal bests.
+
+Use the chevrons or swipe across the five event cards to change region. Tap the region name to jump to a different one. The top-right close button, Escape and Android Back dismiss an open sheet before closing the screen. The device’s reduced-motion setting skips menu animations.
 
 ### Brake drifting and takedowns
 
@@ -47,7 +65,7 @@ Tap the map to switch between nearby bends and the full route. On a keyboard pre
 
 ![Ramp approach with live route map](art/ramp.png)
 
-Each level has 4 to 19 ramps. Hit the chevrons at speed to clear other cars. Faster approaches give more lift until the ramp reaches its launch limit. You can still steer in the air with reduced authority. Landing after more than 0.62 seconds in the air earns **50 points and 12 nitro**. Rivals can jump too.
+Each level has 4 to 57 ramps. Hit the chevrons at speed to clear other cars. Faster approaches give more lift until the ramp reaches its launch limit. You can still steer in the air with reduced authority. Landing after more than 0.62 seconds in the air earns **50 points and 12 nitro**. Rivals can jump too.
 
 [Full route](art/route.png) · [Jump in progress](art/jump.png)
 
@@ -67,7 +85,7 @@ The Android app requests a 5 ms sensor interval with no batching during calibrat
 
 ### Steering response
 
-At 5° from center, Direct mode sends 57% steering with the 10.0 defaults, up from 26% in 8.0. The following measurements are from a simulation of all seven cars on dry, wet and snowy roads. Reversal measures time to half of the opposite target turning rate. Release measures time to drop below 10% of the full turning rate. The simulation excludes hardware, sensor delivery, rendering and display latency.
+At 5° from center, Direct mode sends 57% steering with the current defaults, up from 26% in 8.0. The following measurements are from a simulation of all seven cars on dry, wet and snowy roads. Reversal measures time to half of the opposite target turning rate. Release measures time to drop below 10% of the full turning rate. The simulation excludes hardware, sensor delivery, rendering and display latency.
 
 | Simulation | Reversal in 8.0 | Reversal in 10.0 | Release in 8.0 | Release in 10.0 |
 | --- | ---: | ---: | ---: | ---: |
@@ -119,7 +137,7 @@ Linked S-bends vary by region. On sharper turns look for the yellow arrows on th
 
 ![Time Attack with tilt steering and four rivals](art/time-attack.png)
 
-The ten regions include the bridges of Redline Coast, Granite Pass, Neon Harbour, Amber Mesa, the village of Cedar Vale, Port Haven town, snowy Glacier Peak, Metro Storm, Alpine Ridge and New York. The final five routes feature original city layouts inspired by Manhattan, including yellow cabs, fire escapes and avenue signs. Street geometry and buildings are fictional.
+The ten Classic regions include the bridges of Redline Coast, Granite Pass, Neon Harbour, Amber Mesa, the village of Cedar Vale, Port Haven town, snowy Glacier Peak, Metro Storm, Alpine Ridge and New York. Levels 46–50 feature original city layouts inspired by Manhattan, including yellow cabs, fire escapes and avenue signs. Street geometry and buildings are fictional.
 
 ![New York](art/city.png)
 
@@ -131,7 +149,7 @@ Gabled homes, chimneys, porches and hedges line Cedar Vale. Port Haven alternate
 
 [Alpine sunset](art/alpine.png) · [Bay Bridge sunlight](art/coast.png)
 
-Each region has five routes. All 50 are selectable. Bay Bridge starts at 2.60 km. Each event adds 150 m, reaching 9.95 km on Empire Mile. The distance display accounts for curves and hills and counts down in metres over the last kilometre. Pass the gates at 25%, 50% and 75% to see split times. Clearing a goal earns a star. Earn another by avoiding wrecks and a third by reaching the bottle quota shown beside the star on the event card. The level list remembers clears, stars and personal times. A clear lets you continue to the next event.
+Each region has five routes. Classic covers levels 1–50, from Bay Bridge at 2.60 km to Empire Mile at 9.95 km. Endurance adds 50 routes in ten more regions from Coral Keys to Empire City. Their lengths increase by 400 m per event, starting at 10.40 km and reaching 30 km at Grand Finale. The new routes use longer sweeps, linked bends and different combinations of existing scenery and lighting. The distance display accounts for curves and hills and counts down in metres over the last kilometre. Classic has three split gates at quarter intervals. Endurance has nine, one every 10%. Clearing a goal earns a star. Earn another by avoiding wrecks and a third by reaching the bottle quota shown beside the bottle icon on the event card. The level list remembers clears, stars and personal times. A clear lets you continue to the next event.
 
 | Event | Goal |
 | --- | --- |
@@ -144,11 +162,11 @@ Each region has five routes. All 50 are selectable. Bay Bridge starts at 2.60 km
 ## Settings
 
 - **Driving** switches between buttons and tilt and adjusts steering sensitivity, damping and the camera. Select Hood for a bonnet view.
-- **Touch** enables optional auto acceleration, swaps steering side and resizes buttons. Choose **Move buttons**, drag each control and press **Done**. Portrait and landscape positions are stored separately. Changing sides or acceleration mode restores the default layout.
+- **Touch** enables optional auto acceleration, swaps steering side, resizes buttons and controls tap vibration. Choose **Move buttons**, drag each control and press **Done**. Portrait and landscape positions are stored separately. Changing sides or acceleration mode restores the default layout.
 - **Keys** remaps driving controls. Defaults are W / S for throttle and brake, A / D for steering, Space for drifting and Shift for nitro. Arrow keys also work. P or Escape pauses and R restarts.
 - **Audio** has engine and effects sliders and a mute option.
 
-The graphics button cycles mobile profiles. Resolution can drop dynamically to reduce GPU load. Frame limits are targets.
+The graphics button cycles mobile profiles. Resolution can drop dynamically to reduce GPU load. After two slow 1.25-second samples, Auto also cuts the scenery distance from 480 m to 380 m. Four healthy samples restore the longer view. Frame limits are targets.
 
 | Mode | Frame limit | Pixel budget |
 | --- | ---: | ---: |
@@ -177,6 +195,8 @@ Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run bui
 
 | Component | Responsibility |
 | --- | --- |
+| `src/tokens.css`, `src/interface.css` | Shared colors, spacing, typography, motion and responsive screen layouts |
+| `src/game-button.js`, `src/picker.js`, `src/menu.js` | Button variants, vibration and sound hooks, accessible dialogs, navigation and progression |
 | `android/TiltSensor.java` | Android sensor selection, sample freshness, screen rotation and app lifecycle |
 | `src/tilt.js` and `src/controls.js` | Calibration, optional smoothing and combining keyboard, touch and sensor inputs |
 | `physics/controls.c` | C11 tilt and button response curves shared by calibration and racing |
@@ -190,18 +210,19 @@ The game draws cars with batched wheels and simplified distant models. Reusable 
 
 - `npm run physics` uses Zig 0.13.0 as a cross-compiler. Set `ZIG` to the executable path if needed. It compiles the C and C++ modules to WebAssembly, then regenerates `src/controls.generated.js` and `src/drive.generated.js`. The checked-in files let normal builds run without Zig. Physics substeps are at most 1/120 second. Each race owns a fixed block of WebAssembly memory shared with JS through typed views.
 - `npm run model` regenerates all seven GLBs with Blender 4.3.2 on PATH and bakes the compact body indices with meshoptimizer. Run `node art/lod.mjs` after changing an individual model. Rebuild the HTML after asset or physics changes.
-- `npm test` checks the models, driving dynamics, collisions, all 350 car and event combinations using a test-only controller that brakes before tight turns, and Chromium rendering. Run `node tests/championship.mjs --tilt` to exercise the analogue steering physics across the same combinations. Set `CHROME` if the executable differs from `/usr/bin/chromium`.
+- `npm test` checks the models, driving dynamics, collisions, all 700 car and event combinations using a test-only controller that brakes before tight turns, and Chromium rendering. Run `node tests/championship.mjs --tilt` to exercise the analogue steering physics across the same combinations. Set `CHROME` if the executable differs from `/usr/bin/chromium`.
 - `npm run tilt-test` uses simulated inputs to test landscape and portrait direction, calibration, saved controls, permission-independent fallback and sensor subscription changes. Test on a physical phone to measure real motion response.
 - `node tests/response.mjs /path/to/v8` compares steering with a checkout of version 8.0. Omit the path to test just the current build.
-- `node tests/map.mjs` checks 3,500 live and full map layouts across all 50 routes, including tightly packed rivals at the boundaries. `node tests/controls.mjs` checks the compiled input curves, simultaneous buttons, sensor fallback and direction changes.
-- `npm run scenery-test` checks road shadows in all levels and renders all ten regions at the camera positions in `tests/scenery.cjs`. Screenshots and `scenery.json` in `test-output/` record each view, draw calls, triangles and active textures.
+- `node tests/map.mjs` checks 7,000 live and full map layouts across all 100 routes, including tightly packed rivals at the boundaries. `node tests/controls.mjs` checks the compiled input curves, simultaneous buttons, sensor fallback and direction changes.
+- `npm run scenery-test` checks road shadows in all levels and renders the ten Classic regions at the camera positions in `tests/scenery.cjs`. Screenshots and `scenery.json` in `test-output/` record each view, draw calls, triangles and active textures.
 - `node art/sky.mjs /path/to/domes` bakes the five upper hemispheres from the 2K RGBE downloads named by asset ID with the .hdr extension. `node art/ridges.mjs` computes the distant mountain normal and depth map. Both use ImageMagick 7. `node art/firs.cjs` rebuilds the two seasonal tree variants with @napi-rs/canvas 0.1.100. The original asphalt and cliff JPEGs are compressed to WebP at quality 89 and 88 for the runtime.
-- `npm run stream-test` checks road coverage across five routes up to level 50, restarts, distance-based detail reduction, the seven-section cache limit, smoke batching and a rendered nitro takedown.
+- `npm run stream-test` checks road coverage across eight routes up to level 100, restarts, distance-based detail reduction, the seven-section cache limit, smoke batching and a rendered nitro takedown.
 - `npm run district-test` checks WebGL rendering in four settings and migration from 4.0, including personal times, steering angles and stars.
 - The prebuilt street textures ship in `art/`. To regenerate them, install `@napi-rs/canvas@0.1.100` separately and run `node art/streets.cjs /path/to/photos` from the project root. The script lists the input files.
 - `node tests/benchmark.mjs /path/to/v4` compares the median time for 120,000 simulation steps on each version’s own first route. It does not measure graphics or phone FPS.
-- `npm run stunt-test` checks all 542 ramps, landing rewards, rival clearance and both map modes on all routes. A controlled WebGL run checks brake drift, takedown timing, the slow-motion switch, the map settings, the speedometer and timer layout, time at the line, drift and stop, flip, skip, reduced motion and next level.
+- `npm run stunt-test` checks all 2,403 ramps, landing rewards, rival clearance and both map modes on all routes. A controlled WebGL run checks brake drift, takedown timing, the slow-motion switch, the map settings, the speedometer and timer layout, time at the line, drift and stop, flip, skip, reduced motion and next level.
 - `npm run mobile-test` checks manual launch, bottle collection, boost, simultaneous touch, steering slides, a wreck, rotation, pause and graphics budgets.
+- `npm run interface-test` checks six landscape sizes, tap targets, paint choices, stars, option sheets and feedback hooks.
 - `npm run tour-test` checks the garage, stage selection, controls, layout editing and persistence. Screenshots go to `test-output/`.
 - `node tests/sound.cjs` renders all seven cars offline and checks peaks, stereo, pause, takeoff, landing, gear changes, crashes, the finish and loop cleanup.
 - `android/build.sh` builds and verifies `dist/Redline-Coast.apk`. Set `ANDROID_HOME` with SDK platform 35 and build tools 35.0.0 installed. Use JDK 17 or 21 and zip/unzip. Set `ECJ` to the Eclipse compiler JAR to use it instead of javac. The script creates an ignored local test key in `dist/`. Keep it private. Updating an installed APK requires the same signing key.

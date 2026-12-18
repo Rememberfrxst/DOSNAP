@@ -2,7 +2,8 @@ import { fields, binary } from './drive.generated.js'
 const core = new WebAssembly.Module(
   Uint8Array.from(atob(binary), (c) => c.charCodeAt(0)),
 )
-const roadCache = new WeakMap()
+// Only keep the latest sampled road for quick restarts.
+let cachedStage, cachedRoad
 import { models, levels } from './stages.js'
 const { sin, min, max } = Math
 export const clamp = (x, a, b) => max(a, min(x, b))
@@ -31,7 +32,7 @@ function bind(obj, view, names) {
   return obj
 }
 function sampleCourse(course) {
-  if (!roadCache.has(course)) {
+  if (cachedStage !== course) {
     // Two 80 m previews plus an interpolation sample past the finish.
     const count = Math.ceil(course.length / 2) + 82
     const road = new Float64Array(count * 3)
@@ -43,9 +44,10 @@ function sampleCourse(course) {
       road[i * 3 + 1] = 1 / Math.hypot(1, k, g)
       road[i * 3 + 2] = g / Math.hypot(1, k, g)
     }
-    roadCache.set(course, road)
+    cachedStage = course
+    cachedRoad = road
   }
-  return roadCache.get(course)
+  return cachedRoad
 }
 export class Race {
   constructor(car = 0) {
@@ -101,8 +103,19 @@ export class Race {
     this.bottles = Array.from({ length }, (_, i) =>
       Object.assign(record(wasm.pickups(), fields.Item, i), {
         s: 48 + i * gap,
-        x: i === 0 ? 0 : Math.round(5.85 * sin(i * 2.01 + stage.id)),
-        kind: i % 6 === 3 ? 2 : i % 4 === 1 ? 1 : 0,
+        // A visible nitro line rewards holding the centre for the final sprint.
+        x:
+          i === 0 || (stage.endurance && i >= length - 3)
+            ? 0
+            : Math.round(5.85 * sin(i * 2.01 + stage.id)),
+        kind:
+          stage.endurance && i === length - 3
+            ? 1
+            : i % 6 === 3
+              ? 2
+              : i % 4 === 1
+                ? 1
+                : 0,
       }),
     )
   }

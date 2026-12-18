@@ -1,9 +1,9 @@
 {
   "name": "dosnap",
-  "version": "10.0.0",
+  "version": "11.0.0",
   "description": "Redline Coast — a single-player 3D arcade sprint for keyboard and touch",
   "scripts": {
-    "test": "npm run build && node tests/fleet.mjs && node tests/tilt.mjs && node tests/controls.mjs && node tests/map.mjs && node tests/response.mjs && node tests/race.mjs && node tests/racing.mjs && node tests/jumps.mjs && node tests/championship.mjs && node tests/render.cjs",
+    "test": "npm run build && node tests/fleet.mjs && node tests/budget.mjs && node tests/tilt.mjs && node tests/controls.mjs && node tests/map.mjs && node tests/response.mjs && node tests/race.mjs && node tests/racing.mjs && node tests/jumps.mjs && node tests/championship.mjs && node tests/render.cjs",
     "build": "node build.mjs",
     "model": "blender -b --python-exit-code 1 --python art/forge.py && node art/lod.mjs",
     "scenery-test": "npm run build && node tests/shade.mjs && node tests/scenery.cjs",
@@ -13,7 +13,8 @@
     "stream-test": "node tests/stream.cjs",
     "tour-test": "npm run build && node tests/tour.cjs",
     "physics": "node physics/build.mjs",
-    "tilt-test": "npm run build && node tests/tilt.mjs && node tests/controls.mjs && node tests/response.mjs && node tests/steering.cjs"
+    "tilt-test": "npm run build && node tests/tilt.mjs && node tests/controls.mjs && node tests/response.mjs && node tests/steering.cjs",
+    "interface-test": "npm run build && node tests/interface.cjs"
   },
   "repository": {
     "type": "git",

@@ -1,18 +1,6 @@
 [hidden] {
   display: none !important;
 }
-#event {
-  letter-spacing: 0.12em;
-}
-#location {
-  font-size: min(14.2vh, 10.35vw);
-}
-#start {
-  margin-top: 4vh;
-}
-footer {
-  bottom: 4.2vh;
-}
 nav,
 .heading,
 .choices,
@@ -25,16 +13,6 @@ nav,
   display: flex;
   align-items: center;
 }
-nav {
-  gap: clamp(13px, 3vw, 55px);
-}
-nav button {
-  font-size: clamp(11px, 1.08vw, 18px);
-  letter-spacing: 0.09em;
-  gap: 0.57em;
-  min-height: 42px;
-  text-shadow: 0 2px 6px #090919;
-}
 nav button:hover,
 .model:hover,
 .tabs .chosen {
@@ -43,9 +21,6 @@ nav button:hover,
 nav svg {
   color: var(--acid);
   stroke-width: 1.7;
-}
-#currentCar {
-  gap: 12px;
 }
 #drawer {
   position: fixed;
@@ -69,7 +44,6 @@ nav svg {
 .heading h2,
 .spec h3,
 .events strong,
-.region select,
 .choices button,
 .region button {
   font: var(--big);
@@ -79,37 +53,6 @@ nav svg {
   margin: 0;
   color: var(--acid);
 }
-.heading button {
-  font-size: 21px;
-  border-radius: 50%;
-  border: 1px solid #ffffff70;
-  background: #17192d94;
-  width: 44px;
-  height: 44px;
-}
-#drawer select {
-  background: #282d46;
-  color: white;
-  border: 1px solid #ffffff28;
-  border-radius: 6px;
-  padding: 0.6em 0.86em;
-  font: inherit;
-}
-.region {
-  gap: 10px;
-  margin-top: 5vh;
-}
-.region button,
-.choices button {
-  font-size: 30px;
-  background: #ffffff17;
-  width: 49px;
-  height: 47px;
-}
-#region {
-  min-width: 200px;
-  letter-spacing: 0.05em;
-}
 .events {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -117,81 +60,12 @@ nav svg {
   margin: 4vh auto 2vh;
 }
 .events button {
-  background: linear-gradient(145deg, #2b314b, #1c2036);
-  border: 1px solid #ffffff19;
-  border-radius: 8px;
   align-items: start;
   flex-direction: column;
-  padding: clamp(10px, 1.6vw, 24px);
-  gap: 1vh;
-  min-height: 30vh;
-  white-space: nowrap;
-}
-.events .selected,
-.events button:hover {
-  background: var(--acid);
-  color: #101327;
-}
-.events strong {
-  font-size: clamp(18px, 2.45vw, 32px);
-  margin: 2.2vh 0 1vh;
-}
-.events span,
-.events b,
-.details {
-  font-size: clamp(11px, 1.24vw, 16px);
-}
-.events span {
-  opacity: 0.8;
-}
-.events b {
-  margin-top: auto;
-}
-.details {
-  justify-content: space-between;
-  letter-spacing: 0.09em;
-  color: #b7bed7;
 }
 .tabs {
   gap: 2vw;
   border-bottom: 1px solid #ffffff30;
-}
-.tabs button {
-  padding: 10px 6px;
-  font-size: clamp(14px, 1.8vw, 21px);
-  min-height: 40px;
-  border-bottom: 3px solid transparent;
-}
-.tabs .chosen {
-  border-color: var(--acid);
-}
-.options {
-  max-width: 740px;
-  padding: 2vh 0;
-}
-.options label,
-.bindings button {
-  min-height: clamp(44px, 9vh, 78px);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: clamp(14px, 1.65vw, 20px);
-  border-bottom: 1px solid #ffffff16;
-}
-.options output {
-  width: 52px;
-  text-align: right;
-  color: var(--acid);
-}
-.options input {
-  margin-left: auto;
-  width: 42%;
-  accent-color: var(--acid);
-  touch-action: none;
-  height: 28px;
-}
-.options select {
-  width: 42%;
 }
 .bindings {
   display: grid;
@@ -264,32 +138,7 @@ nav svg {
   background: var(--acid);
   height: 100%;
 }
-.swatches {
-  margin: 4vh 0;
-  gap: 0.7vw;
-}
-.swatches button {
-  background: var(--paint);
-  width: clamp(23px, 3vw, 37px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 2px solid #ffffff44;
-}
-.swatches .chosen {
-  outline: 2px solid white;
-  outline-offset: 2px;
-}
-.choices {
-  gap: 6px;
-}
-#chooseCar {
-  width: auto;
-  flex: 1;
-  background: var(--acid);
-  color: #090b1c;
-  font-size: clamp(17px, 2vw, 26px);
-}
-[data-mode='finish'] #tune {
+[data-mode='finish'] #overlay #tune {
   display: none;
 }
 #overlay {
@@ -389,42 +238,6 @@ nav svg {
   }
 }
 @media (max-height: 540px) {
-  footer {
-    bottom: max(1.8vh, env(safe-area-inset-bottom));
-  }
-  #location {
-    font-size: min(14vh, 9vw);
-  }
-  main {
-    top: 48.5%;
-  }
-  .spec {
-    margin-top: 2vh;
-  }
-  .spec p {
-    margin-bottom: 2vh;
-  }
-  .swatches {
-    margin: 3vh 0;
-  }
-  .heading {
-    margin-bottom: 1.3vh;
-  }
-  .events {
-    gap: 6px;
-    margin: 2.5vh 0;
-  }
-  .events button {
-    min-height: 40vh;
-    padding: 1.25vw;
-  }
-  .region {
-    margin-top: 1vh;
-  }
-  .choices button,
-  .region button {
-    height: 39px;
-  }
   #objective {
     top: 11%;
   }
@@ -437,125 +250,13 @@ nav svg {
   }
 }
 @media (max-aspect-ratio: 1/1) {
-  #location {
-    font-size: min(16vw, 10.2vh);
-  }
-  #start {
-    margin-top: 2.5vh;
-  }
-  footer {
-    bottom: max(2vh, env(safe-area-inset-bottom));
-    flex-direction: column-reverse;
-    gap: 1.45vh;
-  }
-  nav {
-    width: 100%;
-    justify-content: space-around;
-    gap: 0;
-  }
-  nav button {
-    letter-spacing: 0.04em;
-  }
-  .model small {
-    display: block;
-  }
-  #currentCar {
-    font-size: 22px;
-  }
   #objective {
     top: calc(var(--edge, 5vh) + 80px);
-  }
-  .spec {
-    width: 100%;
-    max-width: 440px;
-    margin-top: 2vh;
-  }
-  .spec h3 {
-    font-size: min(13vw, 7vh);
-  }
-  .spec p {
-    margin: 1.5vh 0;
-  }
-  .swatches {
-    justify-content: space-between;
-    margin: 3vh 0;
-  }
-  .swatches button {
-    width: 8vw;
-    max-width: 36px;
-  }
-  #showroom {
-    inset: 56% 0 0;
-  }
-  .events {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .events button {
-    min-height: 70px;
-    display: grid;
-    grid-template-columns: 32px 1fr auto;
-    grid-template-rows: 1fr 1fr;
-    text-align: left;
-    gap: 0;
-  }
-  .events strong {
-    margin: 0;
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .events small {
-    grid-row: 1/3;
-    align-self: center;
-  }
-  .events span:first-of-type {
-    grid-column: 2;
-    grid-row: 2;
-  }
-  .events b,
-  .events span:last-of-type {
-    text-align: right;
-  }
-  .region {
-    margin-top: 2vh;
-  }
-  #region {
-    flex: 1;
-    min-width: 0;
-  }
-  .options input,
-  .options select {
-    width: 35%;
   }
   .manual #touch [data-key='gas'] {
     position: absolute;
     bottom: calc(100% + 10px);
     left: 0;
-  }
-}
-@media (max-height: 340px) {
-  #location {
-    font-size: 12vh;
-  }
-  #start {
-    margin-top: 1vh;
-    min-height: 39px;
-  }
-  .spec {
-    margin-top: 0;
-  }
-  .spec h3 {
-    margin: 4px 0;
-  }
-  .spec p {
-    margin: 3px 0;
-  }
-  .meter {
-    margin: 3px 0;
-  }
-  .swatches {
-    margin: 6px 0;
   }
 }
 body[data-panel] header,
@@ -853,31 +554,6 @@ body.manual #touch [data-key='gas'] {
 #event {
   font-size: clamp(11px, 1.6vh, 16px);
 }
-#start {
-  box-shadow: 0 4px 16px #0003;
-  padding-left: 1.05em;
-}
-nav {
-  padding: 0 1.6vw;
-  border: 1px solid #ffffff26;
-  background: #0b101dd1;
-  border-radius: 11px;
-  box-shadow: 0 5px 16px #09091e38;
-}
-nav button {
-  min-height: clamp(44px, 6.7vh, 64px);
-}
-nav svg {
-  width: 1.85em;
-  height: 1.85em;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-#currentCar {
-  border-right: 3px solid var(--acid);
-  padding: 0.4em 0.52em;
-  background: linear-gradient(90deg, #10122b24, #13172be3);
-}
 #touch .pedals button,
 #touch .steering button {
   border-radius: 18px;
@@ -960,10 +636,6 @@ nav svg {
   fill: currentColor;
   stroke: none;
 }
-.events .selected .trace,
-.events button:hover .trace {
-  color: #131f32;
-}
 .events button {
   position: relative;
   overflow: hidden;
@@ -978,23 +650,7 @@ nav svg {
   opacity: 0.93;
   text-transform: capitalize;
 }
-@media (max-height: 460px) and (orientation: landscape) {
-  #location {
-    font-size: min(13vh, 9.6vw);
-  }
-  #start {
-    margin-top: 2.8vh;
-  }
-  .events button {
-    min-height: 46vh;
-  }
-  .events strong {
-    font-size: clamp(16px, 2.35vw, 24px);
-  }
-}
 @media (orientation: portrait) {
-  .events .trace,
-  .events em,
   #costars {
     display: none;
   }
@@ -1244,4 +900,43 @@ nav svg {
   border-radius: 100%;
   background: #42efff;
   box-shadow: 0 0 8px #42efff73;
+}
+
+.tourNav,
+.tourPick {
+  display: flex;
+  align-items: center;
+}
+.tourNav {
+  gap: 10px;
+  justify-content: space-between;
+  margin-top: clamp(4px, 2vh, 25px);
+}
+.tourNav .region {
+  margin-top: 0;
+  gap: 6px;
+}
+.tourPick {
+  background: #0e1326c9;
+  border-radius: 7px;
+  padding: 3px;
+}
+.tourPick button {
+  min-height: 39px;
+  padding: 0 1.1em;
+  font: var(--big);
+  font-size: clamp(15px, 1.55vw, 22px);
+  color: #c4cfe2;
+  border-radius: 5px;
+}
+.tourPick small {
+  font:
+    600 0.68em Barlow,
+    sans-serif;
+  letter-spacing: 0.02em;
+  margin-left: 0.35em;
+}
+.tourPick button[aria-pressed='true'] {
+  background: var(--acid);
+  color: #161727;
 }

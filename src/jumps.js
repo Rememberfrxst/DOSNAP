@@ -1,6 +1,6 @@
 // Distances use the same longitudinal road coordinates as the physics engine.
 // Leave a clear run beyond every lip, including the longest boosted flight.
-export function planJumps(id, land, length, slope, center) {
+export function planJumps(id, land, length, slope, center, sectors) {
   const urban = ['city', 'nyc', 'town'].includes(land)
   const tube = ['city', 'nyc'].includes(land)
     ? 320
@@ -11,7 +11,10 @@ export function planJumps(id, land, length, slope, center) {
         : 800
   const ramps = []
   const gap = id % 5 === 3 ? 96 : 128
-  const gates = [0.25, 0.5, 0.75, 1].map((f) => length * f)
+  const gates = Array.from(
+    { length: sectors },
+    (_, i) => (length * (i + 1)) / sectors,
+  )
   let target = id === 0 ? 198 : 195 + ((id * 7) % 85)
   // Prefer open stretches with a small heading change across the landing.
   while (target < length - 230) {

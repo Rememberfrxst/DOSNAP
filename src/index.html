@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#121124"><meta name="mobile-web-app-capable" content="yes"><title>DOSNAP • Redline Coast</title>
+<meta name="theme-color" content="#090f20"><meta name="mobile-web-app-capable" content="yes"><title>DOSNAP • Redline Coast</title>
 <style>/*CSS*/</style>
 </head>
 <body data-mode="loading">
@@ -20,7 +20,7 @@
 <div class="tag" id="event"></div>
 <h1 id="location"></h1>
 <div id="routeName"></div><div class="meta"><svg viewBox="0 0 24 24"><path d="M5 22V3M6 4C12 0 13 8 21 4V14C14 18 12 10 6 14"/></svg><span id="distance"></span><b></b><span id="goal"></span></div>
-<button class="primary" id="start">START RACE <svg viewBox="0 0 32 24"><path d="M2 12H28M19 3L28 12L19 21"/></svg></button>
+
 </main>
 <footer class="menu">
 <nav>
@@ -28,7 +28,8 @@
 <button id="levels"><svg viewBox="0 0 24 24"><path d="M4 21V3M4 4C12 0 13 9 21 4V15C14 19 11 10 4 15"/></svg>LEVELS</button>
 <button id="settings"><svg viewBox="0 0 24 24"><path d="M3 7H8M12 7H21M3 17H14M18 17H21"/><circle cx="10" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></svg>SETTINGS</button>
 </nav>
-<button class="model" id="currentCar"></button>
+<div class="launch"><button class="model" id="currentCar"></button>
+<button class="primary" id="start">START RACE <svg viewBox="0 0 30 24"><path d="M3 4l8 8-8 8M15 4l8 8-8 8"/></svg></button></div>
 </footer>
 <section id="hud">
 <div class="stats">
@@ -65,14 +66,19 @@
 <div id="showtime"><div class="flagLine"></div><strong>FINISH</strong><span id="crossing"></span>
 <button id="skip">SKIP <svg viewBox="0 0 24 24"><path d="M5 4l11 8-11 8ZM19 4v16"/></svg></button></div>
 <div id="overlay"><div><div class="tag">REDLINE COAST</div><h2 id="title"></h2><p id="summary"></p>
-<button class="primary" id="resume">RESUME</button><button id="restart">RESTART</button><button id="tune">SETTINGS</button><button id="home">MAIN MENU</button></div></div>
+<button class="primary" id="resume">RESUME</button><button id="restart"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1.9 6M4 4v7h7"/></svg>RESTART</button><button id="tune"><svg viewBox="0 0 24 24"><path d="M3 7H7M13 7H21M3 17H12M18 17H21"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>SETTINGS</button><button id="home"><svg viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H14V14H10V21H3Z"/></svg>MAIN MENU</button></div></div>
 
 <section id="drawer" hidden>
 <div class="sheet">
-<div class="heading"><h2 id="panelTitle"></h2><button id="closePanel" aria-label="Close">✕</button></div>
+<div class="heading"><h2 id="panelTitle"></h2><button id="closePanel" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
 <div id="content"></div>
 </div>
 </section>
 <div id="editBar" hidden><span>DRAG TO POSITION</span><button id="clearLayout">RESET</button><button id="saveLayout">DONE</button></div>
+<dialog id="picker" aria-labelledby="pickTitle">
+ <div class="pickSheet">
+ <div class="pickHead"><h2 id="pickTitle"></h2><button id="dismissPicker" aria-label="Close choices"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
+ <div id="pickList"></div></div>
+</dialog>
 <script>/*JS*/</script>
 </body></html>

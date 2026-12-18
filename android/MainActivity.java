@@ -34,6 +34,16 @@ public final class MainActivity extends Activity {
         });
         steering = new TiltSensor(this);
         game.addJavascriptInterface(steering, "CoastSteering");
+        game.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface public void tap() {
+                game.post(new Runnable() {
+                    @Override public void run() {
+                        game.performHapticFeedback(
+                            android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                    }
+                });
+            }
+        }, "CoastFeedback");
         setContentView(game);
         game.loadUrl("file:///android_asset/index.html");
     }

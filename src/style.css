@@ -13,11 +13,6 @@
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
-:root {
-  --acid: #ffcc64;
-  --pad: max(5vw, env(safe-area-inset-left));
-  --big: italic 800 1em/0.85 Race, sans-serif;
-}
 body {
   height: 100dvh;
   margin: 0;
@@ -64,9 +59,7 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition:
-    background 0.16s,
-    transform 0.16s;
+  transition: transform var(--press);
   padding: 0;
 }
 button:focus-visible {
@@ -130,7 +123,7 @@ header {
   border-radius: 50%;
   width: 44px;
   height: 44px;
-  backdrop-filter: blur(8px);
+  backdrop-filter: none;
 }
 .tools button:hover,
 #touch button.active {
@@ -464,8 +457,7 @@ body[data-mode='run'] #pause {
   display: grid;
   pointer-events: auto;
   place-items: center;
-  background: #060720bd;
-  backdrop-filter: blur(7px);
+  background: #050b1ae8;
   text-align: center;
   z-index: 3;
 }
@@ -487,7 +479,7 @@ body[data-mode='run'] #pause {
   line-height: 1.7;
   margin: 1em auto;
 }
-[data-mode='finish'] #restart {
+[data-mode='finish'] #overlay #restart {
   display: none;
 }
 @media (pointer: coarse), (max-width: 810px) {
@@ -624,7 +616,7 @@ body[data-mode='run'] #pause {
     letter-spacing: 0.04em;
     backdrop-filter: none;
     touch-action: none;
-    transition: transform 60ms;
+    transition: transform var(--press);
   }
   #touch svg {
     width: 42%;

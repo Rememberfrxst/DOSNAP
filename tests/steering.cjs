@@ -1,3 +1,4 @@
+const choose = require('./choose.cjs')
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const http = require('node:http')
@@ -39,10 +40,13 @@ const http = require('node:http')
     await page.goto('http://127.0.0.1:' + server.address().port)
     await page.tap('#settings')
     await page.tap('#tiltMode')
-    assert.equal(await page.inputValue('[data-opt=tiltResponse]'), 'Direct')
+    assert.equal(
+      await page.getAttribute('[data-opt=tiltResponse]', 'value'),
+      'Direct',
+    )
     assert.equal(await page.inputValue('[data-opt=range]'), '9')
-    await page.selectOption('[data-opt=tiltResponse]', 'Smooth')
-    await page.selectOption('[data-opt=tiltResponse]', 'Direct')
+    await choose(page, '[data-opt=tiltResponse]', 'Smooth')
+    await choose(page, '[data-opt=tiltResponse]', 'Direct')
     await page.waitForFunction(() =>
       document.querySelector('#tiltStatus').textContent.includes('No signal'),
     )

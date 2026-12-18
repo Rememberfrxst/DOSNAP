@@ -92,6 +92,7 @@ export const models = [
     tail: 0.845,
   },
 ]
+export const enduranceStart = 50
 export const regions = [
   // district, landscape, sky, bend scale, elevation, fog color
   ['Redline Coast', 'palm', 'sunset', 1, 1, 0xffb39b],
@@ -104,6 +105,16 @@ export const regions = [
   ['Metro Storm', 'city', 'rain', 0.94, 0.69, 0x707b99],
   ['Alpine Ridge', 'mountain', 'sunset', 1.25, 1.36, 0xff9583],
   ['New York', 'nyc', 'day', 1.06, 0.38, 0xb3d1e6],
+  ['Coral Keys', 'palm', 'day', 0.87, 0.69, 0xc3e4fa],
+  ['Black Pines', 'pine', 'gold', 1.06, 1.4, 0xffce98],
+  ['Copper Dunes', 'desert', 'sunset', 0.94, 1.53, 0xffa17c],
+  ['Steel Bay', 'city', 'day', 0.92, 0.65, 0xb3d1e6],
+  ['River Glen', 'village', 'gold', 1.02, 1.12, 0xffd5a6],
+  ['Old Verona', 'town', 'sunset', 0.89, 1.2, 0xffaa96],
+  ['Arctic Pass', 'snow', 'gold', 1, 1.64, 0xffdabb],
+  ['Pacific Way', 'palm', 'sunset', 0.98, 1.18, 0xffab90],
+  ['Crown Range', 'mountain', 'day', 1.14, 1.6, 0xbad3e3],
+  ['Empire City', 'nyc', 'night', 0.98, 0.53, 0x23294b],
 ].map(([name, land, sky, turn, hill, fog]) => ({
   name,
   land,
@@ -130,14 +141,31 @@ const courses = [
   ['Cloudburst', 'Rain District', 'Overpass', 'Wet Circuit', 'Skyway'],
   ['Eagle Peak', 'The Ravine', 'Alpine Lake', 'Cliff Road', 'High Divide'],
   ['Midtown', 'Fifth Avenue', 'Broadway', 'West Side', 'Empire Mile'],
+  ['Sea Glass', 'South Jetty', 'Lagoon Drive', 'Island Hop', 'Blue Horizon'],
+  ['Pine Hollow', 'Bear Creek', 'Ridge Turn', 'Fern Valley', 'Forest Run'],
+  ['Sand River', 'Dune Line', 'Dry Wash', 'Sun Temple', 'Painted Sky'],
+  ['Canal Street', 'Bay Tunnel', 'Terminal Nine', 'East Docks', 'Iron Bridge'],
+  ['Grain Mill', 'Farm Road', 'Brook Bend', 'Vineyards', 'Long Meadow'],
+  ['South Wall', 'Bell Tower', 'Piazza Run', 'Old Stone', 'Grand Canal'],
+  ['Ice Road', 'Polar Light', 'Snow Drift', 'North Wind', 'Frozen Lake'],
+  ['Ocean View', 'Cape Sunset', 'Rocky Shore', 'Surf Line', 'Last Light'],
+  ['Sky Pass', 'Wolf Trail', 'Cloud Nine', 'Pinnacle', 'High Country'],
+  ['Cross Town', 'Uptown', 'East River', 'Neon Mile', 'Grand Finale'],
 ]
 export function route(id) {
   const zone = Math.floor(id / 5),
     kind = id % 5,
     region = regions[zone]
   const { name, land, turn, hill } = region
-  const sky =
-    land === 'nyc'
+  const endurance = id >= enduranceStart
+  const sectors = endurance ? 10 : 4
+  const sky = endurance
+    ? land === 'snow'
+      ? ['day', 'gold', 'day', 'sunset', 'gold'][kind]
+      : land === 'nyc' || land === 'city'
+        ? ['gold', 'day', 'rain', 'sunset', 'night'][kind]
+        : ['day', 'gold', 'sunset', 'rain', region.sky][kind]
+    : land === 'nyc'
       ? ['day', 'gold', 'night', 'rain', 'sunset'][kind]
       : land === 'town' || land === 'village'
         ? ['day', 'gold', 'sunset', 'rain', region.sky][kind]
@@ -152,10 +180,16 @@ export function route(id) {
           rain: 0x8292a6,
           sunset: 0xffab90,
         }[sky]
-  // Measure distance along the 3D road so each level adds exactly 150 m.
-  const km = (2600 + 150 * id) / 1000
+  // Preserve the original 50 courses. The endurance tour adds 400 m per event.
+  const km = endurance
+    ? (10400 + 400 * (id - enduranceStart)) / 1000
+    : (2600 + 150 * id) / 1000
   const a =
-      (id === 0 ? 0.34 : 0.49 + zone * 0.038) *
+      (id === 0
+        ? 0.34
+        : endurance
+          ? 0.65 + 0.016 * (zone - 10)
+          : 0.49 + zone * 0.038) *
       turn *
       (0.89 + 0.17 * Math.cos(id * 2.19)),
     phase = id * 2.618
@@ -164,9 +198,11 @@ export function route(id) {
     [a * 26, 103 + 11 * Math.sin(id), phase * 0.63],
     [a * -12, 67 + 8 * Math.cos(phase), phase * 0.33],
   ]
+  // Longer sweeps across the valley alternate with tighter groups of bends.
+  if (endurance) waves.push([48 * turn, 325 + 18 * kind, phase * 0.83])
   // Linked S-bends with a gradual run-in after the launch grid. Keep the
   // analytic derivative in sync for the road mesh, jump planner and physics.
-  const radius = 46 + 6 * Math.cos(phase * 0.73)
+  const radius = (endurance ? 53 : 46) + 6 * Math.cos(phase * 0.73)
   const strength =
     radius *
     (0.105 + 0.027 * turn + 0.009 * kind) *
@@ -175,13 +211,20 @@ export function route(id) {
   function bends(s, derivative) {
     if (s <= start) return 0
     const u = Math.min(1, (s - start) / 180)
-    const envelope = u * u * (3 - 2 * u)
+    const entry = u * u * (3 - 2 * u)
+    const cycle = s / (223 + 13 * kind) + phase
+    const density = endurance ? 0.71 + 0.39 * Math.sin(cycle) : 1
+    const envelope = entry * density
     const a = s / radius + phase * 0.57,
       b = s / 31 + phase * 0.29
     const shift = strength * Math.sin(a) + 0.76 * Math.sin(b)
     if (!derivative) return envelope * shift
     return (
-      ((u * (1 - u)) / 30) * shift +
+      (((u * (1 - u)) / 30) * density +
+        (endurance
+          ? (entry * 0.39 * Math.cos(cycle)) / (223 + 13 * kind)
+          : 0)) *
+        shift +
       envelope * ((strength * Math.cos(a)) / radius + (0.76 * Math.cos(b)) / 31)
     )
   }
@@ -224,7 +267,10 @@ export function route(id) {
   }
   const target = [
     zone < 5 ? 3 : 2,
-    Math.ceil(8 + (km * 1000) / (52 + zone * 1.65)),
+    Math.ceil(
+      8 +
+        (km * 1000) / (endurance ? 63 + (zone - 10) * 0.66 : 52 + zone * 1.65),
+    ),
     Math.round(km * (32 + zone * 2)),
     Math.ceil(km * 1.85),
     1,
@@ -240,6 +286,8 @@ export function route(id) {
     sky === 'rain' ? 0.8 : land === 'snow' ? 0.74 : land === 'desert' ? 0.94 : 1
   return {
     id,
+    sectors,
+    endurance,
     course: courses[zone][kind],
     name,
     zone,
@@ -252,7 +300,7 @@ export function route(id) {
     height,
     length,
     metresLeft,
-    ramps: planJumps(id, land, length, slope, center),
+    ramps: planJumps(id, land, length, slope, center, sectors),
     km,
     target,
     goal,
@@ -260,7 +308,16 @@ export function route(id) {
     mode: modes[kind],
   }
 }
-export const levels = Array.from({ length: 50 }, (_, i) => route(i))
+// Build only the selected region's routes on mobile, keeping route identities
+// stable between the level picker, restarts and the live map.
+export const levels = new Array(regions.length * modes.length)
+for (let i = 0; i < levels.length; i++) {
+  let course
+  Object.defineProperty(levels, i, {
+    enumerable: true,
+    get: () => (course ??= route(i)),
+  })
+}
 export function passed(r) {
   const { target, kind } = r.stage
   return (

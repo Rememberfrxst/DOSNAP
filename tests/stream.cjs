@@ -44,7 +44,7 @@ const assert = require('node:assert/strict')
       const idleCalls=renderer.info.render.calls
       const fleet=await cars(scene)
       let maxSections=0,checks=0,trimmed=0
-      for(const level of [49,32,25,21,0]){
+      for(const level of [99,80,50,49,32,25,21,0]){
         setStage(level)
         const group=new T.Group()
         scene.add(group)

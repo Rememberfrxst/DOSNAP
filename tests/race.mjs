@@ -137,7 +137,7 @@ const end = boost.time
 boost.step(1, { gas: true })
 assert.equal(boost.time, end)
 console.log(
-  '350 stationary grids, steering, gears, drift, braking, impacts, recovery, boosts, pickups and stars passed',
+  '700 stationary grids, steering, gears, drift, braking, impacts, recovery, boosts, pickups and stars passed',
 )
 const rail = new Race()
 rail.bots = []

@@ -36,5 +36,5 @@ for (const stage of levels) {
   shadows.map.dispose()
 }
 console.log(
-  'All 50 shadow maps passed projection, bounds, rain/night and retry checks',
+  'All 100 shadow maps passed projection, bounds, rain/night and retry checks',
 )

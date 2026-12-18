@@ -21,7 +21,11 @@ const code = await build({
   ],
 })
 let html = read('src/index.html')
-  .replace('/*CSS*/', () => read('src/style.css') + read('src/panels.css'))
+  .replace('/*CSS*/', () =>
+    ['tokens', 'style', 'panels', 'interface']
+      .map((f) => read('src/' + f + '.css'))
+      .join('\n'),
+  )
   .replace('/*JS*/', () =>
     code.outputFiles[0].text.replaceAll('</script', '<\\/script'),
   )
