@@ -18,6 +18,8 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         game = new WebView(this);
+        // Touch feedback is visual, with optional haptics handled in the game.
+        game.setSoundEffectsEnabled(false);
         game.setBackgroundColor(0xff15152a);
         WebSettings settings = game.getSettings();
         settings.setJavaScriptEnabled(true);

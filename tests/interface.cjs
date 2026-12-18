@@ -16,9 +16,10 @@ const choose = require('./choose.cjs')
  import {touchControls} from './src/mobile.js'
  touchControls()
  const noop=()=>{}
- window.taps=window.clicks=0
+ window.taps=window.audioStarts=0
+ window.AudioContext=class {constructor(){window.audioStarts++}}
  window.CoastFeedback={tap(){window.taps++}}
- feedback({open:noop,click(){window.clicks++}},prefs)
+ feedback(prefs)
  document.body.dataset.mode='menu'
  prefs.records[0]={stars:3,time:42.56,clear:true}
  menu({select(id){prefs.id=id},tilt:{sync:noop,permit:noop,zero:noop},release:noop,audio:noop})
@@ -69,6 +70,26 @@ const choose = require('./choose.cjs')
           const box = b.getBoundingClientRect()
           if (!box.width || getComputedStyle(b).visibility === 'hidden')
             continue
+          const face = b.querySelector('.driveFace') || b
+          if (
+            !b.matches('#routeMap, [data-color]') &&
+            getComputedStyle(face).backgroundColor !== 'rgba(0, 0, 0, 0.59)'
+          ) {
+            bad.push([
+              b.id || b.textContent,
+              getComputedStyle(face).backgroundColor,
+            ])
+          }
+          if (b.matches('[data-variant=icon]:not(#quality)')) {
+            const icon = b.querySelector('svg').getBoundingClientRect()
+            if (
+              Math.abs(icon.left + icon.width / 2 - box.left - box.width / 2) >
+                0.5 ||
+              Math.abs(icon.top + icon.height / 2 - box.top - box.height / 2) >
+                0.5
+            )
+              bad.push([b.id, 'off center'])
+          }
           const min = b.dataset.variant === 'icon' ? 56 : 48
           if (
             !b.dataset.variant ||
@@ -119,11 +140,12 @@ const choose = require('./choose.cjs')
       const result = await page.evaluate(() =>
         [...document.querySelectorAll('#touch button')].flatMap((b) => {
           const face = getComputedStyle(b.querySelector('.driveFace'))
-          const rim = getComputedStyle(b.querySelector('.driveRim'))
           const held = b.classList.contains('active')
           if (
             new DOMMatrix(face.transform).m42 !== (held ? 2 : 0) ||
-            parseFloat(rim.paddingTop) !== (held ? 0 : 6)
+            face.color !==
+              (held ? 'rgb(255, 203, 92)' : 'rgb(255, 255, 255)') ||
+            face.backgroundColor !== 'rgba(0, 0, 0, 0.59)'
           )
             throw Error('Wrong pressed style for ' + b.dataset.key)
           return held ? [b.dataset.key] : []
@@ -134,40 +156,82 @@ const choose = require('./choose.cjs')
     const sizeCheck = async () => {
       const sizes = await page.evaluate(() => {
         document.body.dataset.mode = 'run'
-        const buttons = [
+        const keys = [
           ...document.querySelectorAll('#touch [data-variant=drive]'),
         ]
+        const originalClasses = document.body.className
         const invalid = []
-        for (const size of [0.78, 1, 1.2]) {
-          document.body.style.setProperty('--scale', size)
-          for (const b of buttons) {
-            const r = b.getBoundingClientRect()
-            const face = b.querySelector('.driveFace')
-            if (
-              r.width < 48 ||
-              r.height < 48 ||
-              r.x < 0 ||
-              r.right > innerWidth + 1 ||
-              r.bottom > innerHeight + 1 ||
-              face.scrollWidth > face.clientWidth + 1 ||
-              face.scrollHeight > face.clientHeight + 1
-            )
-              invalid.push([
-                innerWidth,
-                size,
-                b.dataset.key,
-                r.width,
-                r.height,
-                face.clientWidth,
-                face.scrollWidth,
-              ])
+        for (const manual of [true, false]) {
+          document.body.classList.toggle('manual', manual)
+          const buttons = keys.filter((b) => b.offsetWidth)
+          if (buttons.length !== (manual ? 6 : 5))
+            invalid.push('gas visibility')
+          for (const swap of [true, false]) {
+            document.body.classList.toggle('swap', swap)
+            for (const size of [0.78, 1, 1.2]) {
+              document.body.style.setProperty('--scale', size)
+              for (const b of buttons) {
+                const r = b.getBoundingClientRect()
+                const face = b.querySelector('.driveFace')
+                const icon = face.querySelector('svg').getBoundingClientRect()
+                const overlap = buttons.some((other) => {
+                  if (other === b) return false
+                  const q = other.getBoundingClientRect()
+                  return (
+                    Math.max(
+                      r.left - q.right,
+                      q.left - r.right,
+                      r.top - q.bottom,
+                      q.top - r.bottom,
+                    ) < 8
+                  )
+                })
+                if (
+                  !b.ariaLabel ||
+                  overlap ||
+                  icon.width < 24 ||
+                  Math.abs(icon.left + icon.width / 2 - r.left - r.width / 2) >
+                    0.5 ||
+                  Math.abs(icon.top + icon.height / 2 - r.top - r.height / 2) >
+                    0.5 ||
+                  getComputedStyle(face).backgroundColor !==
+                    'rgba(0, 0, 0, 0.59)' ||
+                  r.width < 48 ||
+                  r.height < 48 ||
+                  r.x < 0 ||
+                  r.right > innerWidth + 1 ||
+                  r.bottom > innerHeight + 1 ||
+                  face.scrollWidth > face.clientWidth + 1 ||
+                  face.scrollHeight > face.clientHeight + 1
+                )
+                  invalid.push([
+                    innerWidth,
+                    size,
+                    b.dataset.key,
+                    r.width,
+                    r.height,
+                    face.clientWidth,
+                    face.scrollWidth,
+                  ])
+              }
+            }
           }
         }
+        document.body.className = originalClasses
         document.body.style.setProperty('--scale', 1)
         document.body.dataset.mode = 'menu'
-        return [buttons.length, invalid]
+        return [keys.length, invalid]
       })
       assert.deepEqual(sizes, [6, []])
+    }
+    for (const [width, height] of [
+      [320, 568],
+      [360, 780],
+      [390, 844],
+      [430, 932],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await sizeCheck()
     }
     for (const [width, height] of [
       [568, 320],
@@ -252,20 +316,20 @@ const choose = require('./choose.cjs')
     await faces()
     assert.equal(await page.locator('#touch.tracking').count(), 0)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
-    const durations = await page.evaluate(() =>
-      ['.driveFace', '.driveRim', '.driveBase'].map(
-        (s) => getComputedStyle(document.querySelector(s)).transitionDuration,
-      ),
-    )
-    assert.deepEqual(durations, ['0.3s, 0.3s, 10s', '0.2s, 0.2s', '0.2s, 0.2s'])
-    const [taps, clicks] = await page.evaluate(() => [
+    const duration = await page
+      .locator('.driveFace')
+      .first()
+      .evaluate((face) => getComputedStyle(face).transitionDuration)
+    assert.equal(duration, '0.08s')
+    const [taps, audioStarts] = await page.evaluate(() => [
       window.taps,
-      window.clicks,
+      window.audioStarts,
     ])
-    assert.ok(taps > 100 && clicks === taps)
+    assert.ok(taps > 100)
+    assert.equal(audioStarts, 0)
     assert.deepEqual(failures, [])
     console.log(
-      'Six landscape sizes, 3D touch states, slides, multi-touch, button dimensions, 7 paint palettes, stars, region picker, settings, haptics and sound hooks passed',
+      'Six landscape and four portrait sizes, manual, auto, swapped sides, centered icons, spacing, 59% black surfaces, press states, slides, multi-touch, button dimensions, 7 paint palettes, stars, region picker, settings, haptics and silent taps passed',
     )
   } finally {
     await browser.close()

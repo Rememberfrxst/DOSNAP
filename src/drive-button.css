@@ -21,112 +21,55 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-/* The HUD grid and layout editor own the spacing and hit boxes. */
+/* Keep the hit box still as the face compresses. A single translucent
+   surface lets the road show through without also dimming the SVG. */
 #touch .gameButton[data-variant='drive'] {
   -webkit-appearance: none;
   appearance: none;
   position: relative;
+  padding: 0;
+  margin: 0;
   border: 0;
-  padding: 0 8px;
-  min-width: max(4em, var(--touch));
-  min-height: max(4em, var(--touch));
-  box-sizing: border-box;
-  background: transparent;
-  font: inherit;
-  font-size: clamp(10px, 1.28vw, 12px);
-  cursor: pointer;
-  border-radius: 20px;
+  background: none;
+  border-radius: calc(var(--key-size) * 0.235);
   touch-action: none;
   pointer-events: auto;
-  isolation: isolate;
-}
-#touch .driveFace,
-#touch .driveRim,
-#touch .driveBase {
-  pointer-events: none;
-  border-radius: 20px;
 }
 #touch .driveFace {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  z-index: 2;
-  padding: 8px 16px;
-  transform: translateY(0);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
   color: white;
-  background-image: linear-gradient(145deg, #6a11cb, #2575fc);
-  text-shadow: 0 -1px rgba(0, 0, 0, 0.25);
-  transition:
-    transform 0.3s,
-    border-radius 0.3s,
-    background 10s;
-  width: 100%;
-  min-width: 0;
-  height: calc(100% - 18px);
-  font: 700 clamp(19px, 3vw, 34px) / 1 sans-serif;
-}
-#touch .pedals .driveFace {
-  padding: 2px 0;
-  flex-direction: column;
-  gap: 2px;
-  font:
-    italic 800 clamp(11px, calc(var(--thumb) * var(--scale) * 0.2), 19px) / 1
-      Race,
-    sans-serif;
-  letter-spacing: 0.025em;
+  background: var(--button-bg);
+  border-radius: inherit;
+  border: 1px solid var(--button-edge);
+  box-shadow:
+    inset 0 1px 0 #ffffff26,
+    0 3px 0 #0004;
+  padding: calc(var(--key-size) * 0.18);
+  transition: transform var(--press) ease-out;
 }
 #touch .driveFace svg {
-  width: 67%;
-  height: 56%;
-  flex-shrink: 1;
+  width: calc(var(--key-size) * 0.53);
+  height: calc(var(--key-size) * 0.53);
+  stroke-width: 2.35;
+}
+#touch .steering svg {
+  stroke-width: 4.6;
 }
 #touch [data-key='boost'] svg {
   fill: currentColor;
   stroke: none;
 }
-#touch .driveRim,
-#touch .driveBase {
-  position: absolute;
-  transition:
-    border-radius 0.2s,
-    padding-top 0.2s;
-}
-#touch .driveRim {
-  z-index: 1;
-  bottom: 4px;
-  left: 4px;
-  padding-top: 6px;
-  box-sizing: content-box;
-  width: calc(100% - 8px);
-  height: calc(100% - 10px);
-  background-image: linear-gradient(145deg, #2575fc, #6a11cb);
-  box-shadow: 0 2px 3px 0 rgba(0, 0, 0, 0.5);
-}
-#touch .driveBase {
-  z-index: 0;
-  top: 4px;
-  left: 0;
-  width: 100%;
-  height: calc(100% - 4px);
-  background-color: rgba(0, 0, 0, 0.15);
-  box-shadow:
-    0 1px 1px 0 rgba(255, 255, 255, 0.75),
-    inset 0 2px 2px rgba(0, 0, 0, 0.25);
-}
 
-/* With pointer capture, native :active stays on the initial key during
-   a slide. Use the live key under each thumb until the last one lifts. */
-#touch:not(.tracking) button:active > span,
-#touch button.active > span {
-  border-radius: 10px 10px 8px 8px / 8px;
-}
+/* Native :active follows the first pointer target during capture. Highlight
+   the actual key under each thumb, including when sliding between keys. */
 #touch:not(.tracking) button:active .driveFace,
 #touch button.active .driveFace {
-  transform: translateY(2px);
-  background-image: linear-gradient(145deg, #2575fc, #6a11cb);
-}
-#touch:not(.tracking) button:active .driveRim,
-#touch button.active .driveRim {
-  padding-top: 0;
+  transform: translateY(2px) scale(0.96);
+  color: var(--acid);
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
 }

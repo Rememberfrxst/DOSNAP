@@ -81,7 +81,6 @@ const assert = require('node:assert/strict')
         shots.push(name)
         play(name, ...args)
       }
-      sound.click()
       sound.play(r, 'count')
       sound.startCar()
       const pause = c.suspend(0.18)
@@ -173,9 +172,9 @@ const assert = require('node:assert/strict')
     ])
     assert.deepEqual(events.flight, ['rain', 'rival', 'wind'])
     assert.deepEqual(events.stopped.sort(), ['idle', 'rain'])
+    assert.ok(!events.shots.includes('button'))
     assert.equal(events.voices, 0)
     for (const name of [
-      'button',
       'ignition',
       'rev',
       'shift',

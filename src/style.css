@@ -117,7 +117,7 @@ header {
   gap: 10px;
 }
 .tools button {
-  background: #10112280;
+  background: var(--button-bg);
   border: 1px solid #ffffff50;
   border-radius: 50%;
   width: 44px;
@@ -125,7 +125,7 @@ header {
   backdrop-filter: none;
 }
 .tools button:hover {
-  background: #101123;
+  border-color: var(--acid);
 }
 .off,
 .muted .on,
@@ -230,7 +230,7 @@ em {
   stroke-width: 3;
 }
 .primary:hover {
-  background: white;
+  border-color: white;
   transform: translateX(3px);
 }
 footer {
@@ -292,7 +292,7 @@ body[data-mode='run'] #pause {
   border-radius: 3px;
   height: var(--hud-height);
   width: var(--hud-height);
-  background: #070c18bd;
+  background: var(--button-bg);
   backdrop-filter: none;
 }
 .stats,
@@ -591,7 +591,7 @@ body[data-mode='run'] #pause {
   #touch > div {
     display: flex;
     align-items: flex-end;
-    gap: clamp(6px, 1.4vw, 16px);
+    gap: var(--drive-gap);
   }
   #touch {
     position: absolute;
@@ -612,14 +612,6 @@ body[data-mode='run'] #pause {
   (orientation: portrait) and (max-width: 810px) {
   :root {
     --thumb: clamp(54px, 18vw, 88px);
-  }
-  .pedals {
-    position: relative;
-  }
-  #touch [data-key='brake'] {
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + 10px);
   }
   .mobile {
     font-size: clamp(8px, 2.35vw, 12px);

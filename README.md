@@ -1,29 +1,29 @@
-# DOSNAP · Redline Coast 12.0
+# DOSNAP · Redline Coast 13.0
 
 An offline arcade racer with seven original Blender cars, four rivals in each of 100 events across 20 regions, touch and tilt steering, a live route map, 2,403 launch ramps, rival takedowns and collectible energy bottles.
 
 [Download Android APK](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/downloads/Redline-Coast.apk) · [Download browser build](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/index.html) · [APK checksum](downloads/SHA256SUMS)
 
-[**Watch the Full HD gameplay trailer**](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/art/dosnap-landscape.mp4) · [18-second vertical trailer](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/art/dosnap-ad.mp4) · [Compare the four main screens](art/ui-comparison.jpg)
+[**Watch the Full HD gameplay trailer**](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/art/dosnap-landscape.mp4) · [Earlier vertical trailer](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/art/dosnap-ad.mp4) · [Compare controls and menus](art/ui-comparison.jpg)
 
-The 32.5-second landscape trailer combines in-engine tracking shots with a live HUD sequence at 00:22.5. A controlled driver and scripted touch inputs steer the cars. The soundtrack pairs original music with game sounds. Both trailers are separate from the APK and HTML.
+**Four Rivals, One Winner** follows the Falken R6 across a 33-second, 1920 × 1080 landscape edit. The sequence at 00:14 shows the game HUD and touch controls. The trailer uses the game renderer, a controlled driver, scripted touch inputs, custom camera angles and a new stereo score mixed with game audio. Both videos are separate from the offline builds.
 
 ![Mobile gameplay](art/gameplay.png)
 
 ## Start racing
 
-**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 11. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
+**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 12. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
 
 **Browser** users can open the downloaded HTML in a modern browser with WebGL 2, WebAssembly and hardware acceleration. If local HTML is restricted, run `python3 -m http.server 3000` in the project folder and visit `http://localhost:3000`.
 
-**Upgrading from 5.0 through 11.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. The previous 15° setting and the stock 24° setting from 4.0 move to 9° once. Other saved angles stay unchanged. You can set 15° again in Driving. The old plain map gains car markers. A saved detailed panel, side preference or hidden map stays as selected. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
+**Upgrading from 5.0 through 12.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. The previous 15° setting and the stock 24° setting from 4.0 move to 9° once. Other saved angles stay unchanged. You can set 15° again in Driving. The old plain map gains car markers. A saved detailed panel, side preference or hidden map stays as selected. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
 
-## Driving buttons in 12.0
+## Driving buttons in 13.0
 
-The six three-dimensional buttons use the [Z4drus design from Uiverse](https://uiverse.io/Z4drus/tough-sloth-76) under the MIT license. The purple and blue faces move when pressed. The touch targets stay in place.
+The six driving controls adapt the [Z4drus design from Uiverse](https://uiverse.io/Z4drus/tough-sloth-76) under the MIT license. Their black faces use 59% opacity. The centered icons stay fully opaque and turn amber on press. The face moves 2 px while the hit box stays in place. Taps are silent. You can switch vibration off under **Settings → Touch**.
 
-- Hold **Gas** with one thumb and slide the other between **❮** and **❯**. Slide from Gas to **Nitro** to boost.
-- Hold **Brake** while turning or use **Drift** to break traction.
+- Hold the **pedal** for gas and slide your thumb to the **lightning bolt** for nitro.
+- Steer using the **chevrons**. Hold the **circled exclamation mark** to brake or use the **skidding car** to drift.
 - Open **Settings → Touch** to adjust the size, swap sides or move individual buttons. Auto acceleration hides Gas. Phone tilt hides the steering pair while the sensor is active.
 
 Only keys whose state changes need a visual update. The nitro, progress and health meters use transforms to avoid resizing their layout during a race.
@@ -36,7 +36,7 @@ Only keys whose state changes need a visual update. The nitro, progress and heal
 | Levels | One list of ten regions with a system dropdown | Classic and Endurance tabs, a region sheet, swipe navigation, route profiles, earned stars and bottle goals |
 | Garage | Unnumbered bars and small paint chips | Animated bars with values, seven checked paint options per model and a fixed Drive This Car button |
 | Settings | Native selectors and small range controls | Driving, Touch, Keys and Audio tabs, large switches, tick marks, numeric badges and in-game choice sheets |
-| Race and results | Individual controls and a blurred pause screen | 3D driving controls, a large pause button and a lightweight results overlay |
+| Race and results | Individual controls and a blurred pause screen | Centered pedal and steering icons, a large pause button and a lightweight results overlay |
 
 **Free Play** is the default. All 100 races are open. For progression, open **Levels → Free Play → Career**. Each region starts with its first race available. Clearing a race unlocks the next one in that region. Previously cleared races remain available. Switching modes preserves stars and personal bests.
 
@@ -135,7 +135,7 @@ Swipe to inspect a car, use the arrows to switch models and tap a swatch to repa
 | Iron V8 | Muscle fastback | Eight cylinders |
 | Nova R5 | Rally hatch | Five cylinders |
 
-Web Audio crossfades three recorded engine loops as revs rise and selects the firing pattern for the current car. The mix includes ignition, revs, gear changes, passing cars, wind, road noise, rain on a car bonnet, metal scrapes, crash glass, landings, crowd cheers and menu clicks. Nearby engines and wall scrapes pan left or right. Tyre squeal changes with grip and speed and drops out during jumps. Nitro combines a recorded swish with a rising tone. All 18 samples ship offline.
+Web Audio crossfades three recorded engine loops as revs rise and selects the firing pattern for the current car. The mix includes ignition, revs, gear changes, passing cars, wind, road noise, rain on a car bonnet, metal scrapes, crash glass, landings and crowd cheers. Nearby engines and wall scrapes pan left or right. Tyre squeal changes with grip and speed and drops out during jumps. Nitro combines a recorded swish with a rising tone. All 17 gameplay samples ship offline.
 
 ## Levels
 
@@ -205,9 +205,9 @@ Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run bui
 
 | Component | Responsibility |
 | --- | --- |
-| `src/drive-button.js`, `src/drive-button.css` and `src/mobile.js` | Layered driving buttons, touch tracking and release when a gesture is interrupted |
+| `src/drive-button.js`, `src/drive-button.css` and `src/mobile.js` | Driving icons and press states, touch tracking and release when a gesture is interrupted |
 | `src/tokens.css`, `src/interface.css` | Shared colors, spacing, typography, motion and responsive screen layouts |
-| `src/game-button.js`, `src/picker.js`, `src/menu.js` | Button variants, vibration and sound hooks, accessible dialogs, navigation and progression |
+| `src/game-button.js`, `src/picker.js`, `src/menu.js` | Button variants, optional vibration, accessible dialogs, navigation and progression |
 | `android/TiltSensor.java` | Android sensor selection, sample freshness, screen rotation and app lifecycle |
 | `src/tilt.js` and `src/controls.js` | Calibration, optional smoothing and combining keyboard, touch and sensor inputs |
 | `physics/controls.c` | C11 tilt and button response curves shared by calibration and racing |
@@ -233,7 +233,7 @@ The game draws cars with batched wheels and simplified distant models. Reusable 
 - `node tests/benchmark.mjs /path/to/v4` compares the median time for 120,000 simulation steps on each version’s own first route. It does not measure graphics or phone FPS.
 - `npm run stunt-test` checks all 2,403 ramps, landing rewards, rival clearance and both map modes on all routes. A controlled WebGL run checks brake drift, takedown timing, the slow-motion switch, the map settings, the speedometer and timer layout, time at the line, drift and stop, flip, skip, reduced motion and next level.
 - `npm run mobile-test` checks manual launch, bottle collection, boost, simultaneous touch, steering slides, a wreck, rotation, pause and graphics budgets.
-- `npm run interface-test` checks six landscape sizes, button sizes from 78% to 120%, 3D press styles, simultaneous holds, slides, cancellation, paint choices, stars, option sheets and feedback hooks.
+- `npm run interface-test` checks six landscape and four portrait sizes, manual and auto acceleration, swapped sides, button sizes from 78% to 120%, spacing, centered icons, background opacity, simultaneous holds, slides, cancellation, paint choices, stars, option sheets and silent taps with haptics.
 - `npm run tour-test` checks the garage, stage selection, controls, layout editing and persistence. Screenshots go to `test-output/`.
 - `node tests/sound.cjs` renders all seven cars offline and checks peaks, stereo, pause, takeoff, landing, gear changes, crashes, the finish and loop cleanup.
 - `android/build.sh` builds and verifies `dist/Redline-Coast.apk`. Set `ANDROID_HOME` with SDK platform 35 and build tools 35.0.0 installed. Use JDK 17 or 21 and zip/unzip. Set `ECJ` to the Eclipse compiler JAR to use it instead of javac. The script creates an ignored local test key in `dist/`. Keep it private. Updating an installed APK requires the same signing key.
@@ -246,7 +246,7 @@ Surface photos from Poly Haven are [CC0](https://polyhaven.com/license). The gam
 
 The building and landscape textures also use Poly Haven’s [Clay Roof Tiles 02](https://polyhaven.com/a/clay_roof_tiles_02), [Concrete Pavement](https://polyhaven.com/a/concrete_pavement), [Leafy Grass](https://polyhaven.com/a/leafy_grass), [White Plaster 02](https://polyhaven.com/a/white_plaster_02) and [Weathered Plank Siding](https://polyhaven.com/a/weathered_plank_siding) under CC0.
 
-The [Freesound credits](art/audio/SOURCES.md) list the 13 CC0 clips added in 8.0, their creators, source links and cuts.
+The [Freesound credits](art/audio/SOURCES.md) list the 13 CC0 clips added in 8.0, their creators, source links and cuts. The former button sound is excluded from the 13.0 build.
 
 Audio samples from OpenGameArt are [CC0](https://creativecommons.org/publicdomain/zero/1.0/) and converted to mono 24 kHz PCM for offline playback.
 

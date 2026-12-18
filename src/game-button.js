@@ -50,7 +50,7 @@ GameButton.mount = (root) => {
     GameButton(b, variant)
   }
 }
-export function feedback(sound, prefs) {
+export function feedback(prefs) {
   GameButton.mount(document)
   function cue(b) {
     if (!b || b.disabled) return
@@ -58,8 +58,6 @@ export function feedback(sound, prefs) {
       if (window.CoastFeedback) window.CoastFeedback.tap()
       else navigator.vibrate?.(8)
     }
-    sound.open()
-    sound.click()
   }
   document.addEventListener(
     'pointerdown',

@@ -3,6 +3,7 @@
   position: relative;
   min-height: var(--touch);
   min-width: var(--touch);
+  background: var(--button-bg);
   transition: transform var(--press) ease-out;
   touch-action: manipulation;
 }
@@ -16,7 +17,6 @@
   outline-offset: 2px;
 }
 .gameButton[data-variant='secondary'] {
-  background: var(--glass);
   border: 1px solid var(--line);
   border-radius: var(--md);
   padding: 0 var(--space);
@@ -33,11 +33,10 @@ body[data-mode='menu'] #quality.gameButton {
   height: var(--round);
   min-width: var(--round);
   border-radius: 50%;
-  border: 1px solid #bdd5ff42;
+  border: 1px solid var(--button-edge);
   box-shadow: var(--float);
   color: var(--paper);
-  background: var(--glass);
-  padding: 0;
+  padding: 6px;
 }
 .gameButton[data-variant='icon'] svg {
   width: 24px;
@@ -60,17 +59,14 @@ body .gameButton[data-variant='primary'],
 #chooseCar.gameButton {
   --shape: skewX(-8deg);
   transform: var(--shape);
-  background: linear-gradient(
-    173deg,
-    var(--lemon) -24%,
-    var(--acid) 56%,
-    var(--gold)
-  );
-  box-shadow: var(--shine);
+  background: var(--button-bg);
+  box-shadow:
+    var(--hairline),
+    0 3px 8px #0003;
   border-radius: var(--sm);
-  border: 0;
-  border-bottom: 3px solid var(--bronze);
-  color: var(--night);
+  border: 1px solid var(--acid);
+  border-bottom-width: 3px;
+  color: var(--acid);
   font: var(--title);
   font-size: clamp(22px, 3.3vw, 38px);
   height: var(--foot);
@@ -86,7 +82,7 @@ body .gameButton[data-variant='primary'],
   inset: 0 auto 0 0;
   width: 40%;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, #fff9, transparent);
+  background: linear-gradient(90deg, transparent, #ffcb5c24, transparent);
   animation: sweep var(--sweep) infinite;
 }
 @keyframes sweep {
@@ -246,9 +242,9 @@ body[data-panel] .launch {
   border-radius: var(--pill);
   border: 1px solid #dbe8ff3d;
   box-shadow: var(--float);
-  background: linear-gradient(#1c2a43ed, #0a1428fa);
-  padding: 3px 6px;
-  gap: 2px;
+  background: #ffffff0c;
+  padding: 3px;
+  gap: var(--half);
 }
 .menu nav .gameButton {
   display: flex;
@@ -256,7 +252,6 @@ body[data-panel] .launch {
   flex-direction: row;
   padding: 0 0.98em;
   border-radius: var(--pill);
-  background: transparent;
   box-shadow: none;
   border: 1px solid transparent;
   font: var(--big);
@@ -272,7 +267,6 @@ body[data-panel] .launch {
 }
 .menu nav .gameButton[aria-pressed='true'] {
   color: var(--acid);
-  background: #ffcb5c12;
   border-color: #ffcb5c80;
 }
 .menu nav [aria-pressed='true']::before {
@@ -292,21 +286,22 @@ body[data-panel] .launch {
 }
 .launch #start {
   gap: 0.3em;
-  padding: 0 0.64em 0 0.82em;
+  padding: 0 0.64em;
   margin: 0 4px 0 0;
-  justify-content: space-between;
+  justify-content: center;
   width: clamp(175px, 25.5vw, 360px);
 }
 #currentCar {
   min-height: var(--foot);
   line-height: 1;
   flex-direction: column;
-  align-items: end;
+  align-items: center;
   gap: 5px;
   font-size: clamp(18px, 2.75vw, 32px);
   border: none;
   white-space: nowrap;
-  padding: 0;
+  border-radius: var(--md);
+  padding: var(--half) clamp(6px, 1.4vw, 22px);
 }
 #currentCar small {
   color: var(--acid);
@@ -417,7 +412,6 @@ body:not([data-mode='menu']) #drawer {
   text-align: left;
   padding: clamp(8px, 1.32vw, 22px);
   gap: clamp(3px, 1.24dvh, 15px);
-  background: linear-gradient(150deg, #243552, #101c31 86%);
   border: 1px solid var(--line);
   color: var(--paper);
   box-shadow: var(--float);
@@ -425,9 +419,10 @@ body:not([data-mode='menu']) #drawer {
 }
 .events .gameButton.selected {
   border-color: var(--lemon);
-  color: #0a1121;
-  background: linear-gradient(147deg, #ffe195, #ffbf44);
-  box-shadow: 0 4px 14px #ffcb5c20;
+  color: var(--acid);
+  box-shadow:
+    inset 0 2px var(--acid),
+    0 4px 14px #ffcb5c20;
 }
 .events .gameButton:disabled .courseLine {
   filter: blur(2px);
@@ -458,18 +453,11 @@ body:not([data-mode='menu']) #drawer {
   font-size: clamp(13px, 1.75vw, 24px);
   color: #afc9ec48;
 }
-.events .selected .stars {
-  color: #4029004a;
-}
 .stars i,
 .starHelp i {
   font-style: normal;
   color: var(--acid);
   text-shadow: 0 0 7px #ffbb3580;
-}
-.selected .stars i {
-  color: #131a2d;
-  text-shadow: 0 0 6px #fff3cc;
 }
 .courseLine {
   width: 100%;
@@ -487,7 +475,7 @@ body:not([data-mode='menu']) #drawer {
   width: 100%;
 }
 .events .gameButton.selected .trace {
-  color: #1a2233;
+  color: var(--acid);
 }
 .events .gameButton strong {
   letter-spacing: 0.004em;
@@ -505,16 +493,10 @@ body:not([data-mode='menu']) #drawer {
 .events .gameButton em {
   color: #c6d5ec;
 }
-.events .gameButton.selected em {
-  color: #503815;
-}
 .events .courseFacts {
   margin-top: auto;
   border-top: 1px solid #bfd2ff32;
   padding-top: 1.5dvh;
-}
-.events .selected .courseFacts {
-  border-color: #593b1c40;
 }
 .events .courseFacts b {
   display: flex;
@@ -552,7 +534,6 @@ body:not([data-mode='menu']) #drawer {
   padding: 0 1em;
   border-radius: var(--pill);
   border: 1px solid var(--line);
-  background: var(--glass);
   font: var(--title);
   font-size: clamp(16px, 1.95vw, 24px);
 }
@@ -579,7 +560,7 @@ body:not([data-mode='menu']) #drawer {
   font-size: 17px;
 }
 #drawer .options #editLayout {
-  background: var(--card);
+  color: var(--acid);
   border: 1px solid var(--line);
 }
 #chooseCar {
@@ -588,9 +569,6 @@ body:not([data-mode='menu']) #drawer {
 }
 #overlay #resume {
   justify-content: center;
-}
-#currentCar {
-  background: none;
 }
 #drawer .region :is(#prev, #next) svg {
   width: 29px;
@@ -771,7 +749,7 @@ body[data-panel='Garage'] #drawer {
   letter-spacing: 0.03em;
   font: var(--title);
   font-size: clamp(17px, 2.2vw, 28px);
-  padding: 0;
+  padding: 0 var(--half);
   border: none;
   color: var(--muted);
 }
@@ -812,6 +790,10 @@ body[data-panel='Garage'] #drawer {
   border-bottom: 1px solid var(--line);
   min-height: clamp(56px, 10dvh, 81px);
   gap: var(--gap);
+}
+.options .bindings button {
+  padding-inline: var(--gap);
+  border-radius: var(--sm);
 }
 .options .slider {
   display: grid;
@@ -889,7 +871,6 @@ body[data-panel='Garage'] #drawer {
   text-align: left;
   border-radius: var(--sm);
   border: 1px solid var(--line);
-  background: #24355096;
 }
 .choice b {
   font-weight: 700;
@@ -920,16 +901,15 @@ body[data-panel='Garage'] #drawer {
 }
 .segments [aria-pressed='true'],
 .steerModes .chosen {
-  background: linear-gradient(175deg, #ffdc8e, var(--acid));
-  color: var(--night);
-  box-shadow: var(--hairline);
+  color: var(--acid);
+  box-shadow: inset 0 0 0 1px var(--acid);
 }
 #defaults {
   margin: 8px 0 0;
   padding: 0 1em;
   border: 1px solid var(--line);
   border-radius: var(--md);
-  background: none;
+  background: var(--button-bg);
   font-size: 12px;
   color: var(--muted);
 }
@@ -987,6 +967,7 @@ body[data-panel='Garage'] #drawer {
 }
 #pickList {
   display: grid;
+  gap: var(--half);
   overflow: auto;
   padding: var(--gap);
   scrollbar-width: thin;
@@ -999,6 +980,7 @@ body[data-panel='Garage'] #drawer {
   font-size: clamp(14px, 1.65vw, 19px);
   text-align: left;
   min-height: 54px;
+  gap: var(--gap);
   border-bottom: 1px solid var(--line);
   padding: 0 var(--space);
   white-space: pre-wrap;
@@ -1006,7 +988,6 @@ body[data-panel='Garage'] #drawer {
 #pickList button[aria-pressed='true'] {
   border-radius: 9px;
   color: var(--acid);
-  background: #ffcb5c12;
 }
 #pickList button svg {
   width: 22px;
@@ -1108,7 +1089,6 @@ body[data-mode='run'] #pause {
   width: var(--round);
   height: var(--round);
   border-radius: 50%;
-  background: var(--glass);
 }
 #touch button {
   min-height: var(--touch);

@@ -5,7 +5,6 @@ import ignition from '../art/audio/ignition.wav'
 import impact from '../art/audio/impact.wav'
 
 import boost from '../art/audio/boost.wav'
-import button from '../art/audio/button.wav'
 import crowd from '../art/audio/crowd.wav'
 import glass from '../art/audio/glass.wav'
 import gravel from '../art/audio/gravel.wav'
@@ -80,7 +79,6 @@ export class Sound {
       ignition,
       impact,
       boost,
-      button,
       crowd,
       glass,
       gravel,
@@ -206,9 +204,6 @@ export class Sound {
   }
   startCar() {
     this.oneShot('ignition', 1.12, 0.97, this.engine)
-  }
-  click() {
-    this.oneShot('button', 0.69, 1.03, this.effects)
   }
   beep(hz, len = 0.22) {
     this.burst(hz, 0.21, len, hz, this.effects)

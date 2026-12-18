@@ -180,7 +180,7 @@ function finishRace() {
 function skipFinish() {
   if (mode === 'celebrate') change('finish')
 }
-feedback(sound, prefs)
+feedback(prefs)
 $('skip').onclick = skipFinish
 $('start').onclick = $('restart').onclick = start
 $('pause').onclick = pause
@@ -200,7 +200,6 @@ $('sound').onclick = () => {
   ui?.refresh()
   sound.open()
   sound.levels()
-  sound.beep(680)
 }
 if (
   !document.fullscreenEnabled ||

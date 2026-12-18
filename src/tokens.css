@@ -14,6 +14,9 @@
   --cyan: #71ecff;
   --title: italic 800 1em/0.88 Race, sans-serif;
   --big: var(--title);
+  --button-bg: rgb(0 0 0 / 59%);
+  --button-edge: rgb(255 255 255 / 32%);
+  --drive-gap: clamp(9px, 1.4vw, 16px);
   --touch: 48px;
   --round: 56px;
   --sm: 6px;
