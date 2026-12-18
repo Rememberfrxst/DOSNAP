@@ -47,11 +47,11 @@ function environment(image, stage, offset = 0) {
       if (city)
         for (let k = 9; k < size; k += 11) c.fillRect(i * 16 + 3, 257 - k, 8, 2)
     }
-    c.fillStyle = night ? '#7f94ff' : 'white'
+    c.fillStyle = night ? '#7f94ff' : '#e1edff99'
     c.fillRect(0, 159, 398, 5)
     c.fillRect(692, 171, 316, 10)
-    c.fillRect(0, 283, w, 3)
-    c.fillStyle = night ? '#fe338b' : '#ffc887'
+    c.fillRect(0, 283, w, 1)
+    c.fillStyle = night ? '#fe338b' : '#ffc88769'
     c.fillRect(0, 273, w, 3)
   })
   map.mapping = T.EquirectangularReflectionMapping
@@ -86,6 +86,12 @@ const plate = texture(256, 72, (c) => {
   c.font = 'italic 900 52px sans-serif'
   c.textAlign = 'center'
   c.fillText('DOSNAP', 128, 55)
+  c.fillStyle = '#8997ab'
+  for (const x of [8, 248]) {
+    c.beginPath()
+    c.arc(x, 36, 3, 0, Math.PI * 2)
+    c.fill()
+  }
 })
 export async function cars(scene) {
   const designs = await Promise.all(
@@ -98,7 +104,9 @@ export async function cars(scene) {
     const car = new T.Group(),
       frame = design.scene
     car.add(frame)
-    const rear = id === 6 ? -0.222 : 0
+    const { outlets, plateZ } = frame.getObjectByName('part_body').userData
+    const rear = plateZ - 2.377
+    let tailLens
     const wheels = [],
       paints = []
 
@@ -112,14 +120,15 @@ export async function cars(scene) {
       const name = o.material.name
       const [base, shine, reflect] =
         {
-          paint: [color, 124, 0.175],
+          paint: [color, 178, 0.116],
           tint: [0x560715, 115, 0.18],
-          brake: [0xff4111, 27, 0.04],
-          glass: [0x050a13, 185, 0.33],
-          carbon: [0x141320, 72, 0.18],
+          brake: [0xfc3d0b, 42, 0.04],
+          glass: [0x041020, 210, 0.187],
+          carbon: [0x181a23, 80, 0.062],
           black: [0x06060c, 35, 0.05],
           rubber: [0x14121d, 11, 0.012],
-          alloy: [0x999aa1, 80, 0.55],
+          rotor: [0x4f5157, 26, 0.07],
+          alloy: [0x9399a3, 116, 0.38],
         }[name] || []
       o.material = base
         ? new T.MeshPhongMaterial({
@@ -135,23 +144,40 @@ export async function cars(scene) {
             color: name === 'white' ? 0xffffff : 0xff2538,
           })
       o.material.name = name
+      if (name === 'led') tailLens = o.material
       if (name === 'paint' || name === 'glass') {
         if (name === 'glass')
           Object.assign(o.material, {
             transparent: true,
-            opacity: 0.77,
+            opacity: 0.87,
             depthWrite: false,
           })
         if (name === 'paint') paints.push(o.material)
         o.material.onBeforeCompile = (shader) => {
-          const reflection = T.ShaderChunk.envmap_fragment.replaceAll(
-            'specularStrength * reflectivity',
-            'specularStrength * (reflectivity + .55 * pow(1. - abs(dot(normal,normalize(vViewPosition))), 3.))',
-          )
-          shader.fragmentShader = shader.fragmentShader.replace(
-            '#include <envmap_fragment>',
-            reflection,
-          )
+          // Reflect the sky per fragment on large curved panels. Shading
+          // the sill and glass at grazing angles uses the same sky texture.
+          const reflection = T.ShaderChunk.envmap_fragment
+            .replace(
+              'vec3 reflectVec = vReflect;',
+              'vec3 reflectVec = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);',
+            )
+            .replaceAll(
+              'specularStrength * reflectivity',
+              'specularStrength * (reflectivity + .46 * pow(1. - clamp(dot(normal,normalize(vViewPosition)),0.,1.), 4.))',
+            )
+          shader.vertexShader =
+            'varying float panelHeight;\n' +
+            shader.vertexShader.replace(
+              '#include <begin_vertex>',
+              '#include <begin_vertex>\n panelHeight = position.y;',
+            )
+          shader.fragmentShader =
+            'varying float panelHeight;\n' +
+            shader.fragmentShader.replace(
+              '#include <envmap_fragment>',
+              reflection +
+                '\n outgoingLight *= .49 + .51 * smoothstep(.14,1.06,panelHeight);',
+            )
         }
       }
     })
@@ -161,8 +187,11 @@ export async function cars(scene) {
       wheels[0].children,
       new T.MeshPhongMaterial({
         vertexColors: true,
-        shininess: 48,
-        specular: 0x303039,
+        shininess: 65,
+        envMap: reflections,
+        combine: T.AddOperation,
+        reflectivity: 0.061,
+        specular: 0x464651,
       }),
     )
     for (const wheel of wheels) {
@@ -181,7 +210,7 @@ export async function cars(scene) {
     contact.renderOrder = -1
     contact.material.polygonOffset = true
     contact.material.polygonOffsetFactor = -1
-    plane(plate, 0.532, 0.15, frame, 0, 0.54, 2.382 + rear)
+    plane(plate, 0.532, 0.15, frame, 0, 0.54, plateZ)
     // Keep tyre contact shadows on the tarmac as the whole rival chassis rolls.
     const rig = new T.Group()
     rig.position.y = 0.61
@@ -191,7 +220,8 @@ export async function cars(scene) {
     rig.add(hull)
     hull.add(frame, ...wheels)
     const lights = [],
-      jets = []
+      jets = [],
+      nozzles = []
     for (const sign of [-1, 1]) {
       let glow = plane(red, 1.45, 0.44, frame, sign * 0.69, tail, 2.376 + rear)
       glow.material.blending = T.AdditiveBlending
@@ -208,25 +238,27 @@ export async function cars(scene) {
       )
       spill.material.blending = T.AdditiveBlending
       lights.push(spill)
-      for (const x of [0.615, 0.822]) {
-        const flame = plane(
-          blue,
-          0.37,
-          2.52,
-          hull,
-          sign * x,
-          0.305,
-          2.75 + rear,
-          true,
-        )
+      for (let i = 0; i < outlets.length; i += 3) {
+        const x = sign * outlets[i],
+          y = outlets[i + 1],
+          z = outlets[i + 2]
+        const flame = plane(blue, 0.37, 2.52, hull, x, y, z + 0.54, true)
         flame.material.blending = T.AdditiveBlending
-        const core = plane(blue, 0.37, 0.37, hull, sign * x, 0.305, 2.42 + rear)
+        const core = plane(blue, 0.37, 0.37, hull, x, y, z + 0.015)
+        nozzles.push(core)
         core.material.blending = T.AdditiveBlending
         jets.push(flame, core)
       }
     }
     let appliedColor
-    return (state, dt, visible, braking, distance = 0, paintColor = color) => {
+    function drive(
+      state,
+      dt,
+      visible,
+      braking,
+      distance = 0,
+      paintColor = color,
+    ) {
       const reduced = visible && distance > 17 && !state.stun
       middle.visible = reduced && distance <= 78
       far.visible = reduced && !middle.visible
@@ -318,6 +350,7 @@ export async function cars(scene) {
               (state.slideTime ? state.slip * 0.81 : 0)
             : 0)
       }
+      tailLens.color.setHex(braking ? 0xff7963 : 0xff1824)
       for (let lamp of lights)
         lamp.material.opacity =
           lamp.parent === car && altitude > 0.24
@@ -326,7 +359,7 @@ export async function cars(scene) {
               ? 0.2
               : braking
                 ? 1
-                : 0.53
+                : 0.24
       for (let jet of jets) {
         jet.visible = !!boost
         if (!boost) continue
@@ -336,6 +369,10 @@ export async function cars(scene) {
           Math.min(state.boostTime, 1) * 0.64
       }
     }
+    // Local positions include the output offset of each actual exhaust tip.
+    // The effect pass transforms them after suspension, yaw and jump motion.
+    drive.nozzles = nozzles
+    return drive
   })
 }
 

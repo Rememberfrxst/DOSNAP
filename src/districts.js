@@ -162,7 +162,6 @@ export function districts({
       c.lineTo(476, 59)
       c.stroke()
     }),
-    side: T.DoubleSide,
   })
   return function populate(start, add, beam) {
     function tree(s, x, h) {
@@ -633,6 +632,14 @@ export function districts({
       const s = start + 61
       beam(trackPos(s, 10.9, 0.5), trackPos(s, 10.9, 7), 0.21, 0x222733)
       beam(trackPos(s, 10.9, 6.9), trackPos(s, 1, 6.9), 0.16, 0x222733)
+      // A solid back keeps the lettering out of reverse camera views.
+      add(
+        structure,
+        trackPos(s + 0.1, 5.9, 6),
+        [7, 1.78, 0.13],
+        0x48515c,
+        heading(s),
+      )
       add(sign, trackPos(s, 5.9, 6), [7, 1.78, 1], 0xffffff, heading(s), plane)
     }
     if (!village)

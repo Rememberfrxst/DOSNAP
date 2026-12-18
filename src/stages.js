@@ -2,6 +2,7 @@ import { planJumps } from './jumps.js'
 export const models = [
   {
     name: 'Falken R6',
+    voice: 'r6',
     type: 'Sport coupé',
     color: 0xff4412,
     mass: 1510,
@@ -15,6 +16,7 @@ export const models = [
   },
   {
     name: 'Strata S8',
+    voice: 's8',
     type: 'AWD sportback',
     color: 0x368bff,
     mass: 1720,
@@ -28,6 +30,7 @@ export const models = [
   },
   {
     name: 'Vela XR',
+    voice: 'vela',
     type: 'Mid-engine GT',
     color: 0xffb600,
     mass: 1350,
@@ -41,6 +44,7 @@ export const models = [
   },
   {
     name: 'Voss RS',
+    voice: 'avant',
     type: 'Sport estate',
     color: 0xc0dae2,
     mass: 1860,
@@ -54,6 +58,7 @@ export const models = [
   },
   {
     name: 'Rossa T6',
+    voice: 'rossa',
     type: 'Open speedster',
     color: 0x00c7a2,
     mass: 1235,
@@ -67,6 +72,7 @@ export const models = [
   },
   {
     name: 'Iron V8',
+    voice: 'iron',
     type: 'Muscle fastback',
     color: 0x9948de,
     mass: 1835,
@@ -80,6 +86,7 @@ export const models = [
   },
   {
     name: 'Nova R5',
+    voice: 'nova',
     type: 'Rally hatch',
     color: 0xf1f3ff,
     mass: 1285,

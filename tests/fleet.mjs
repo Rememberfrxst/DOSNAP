@@ -9,7 +9,21 @@ for (const model of ['r6', 's8', 'vela', 'avant', 'rossa', 'iron', 'nova']) {
   const manifest = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)))
   const body = manifest.nodes.find((n) => n.name === 'part_body')
   const wheels = manifest.nodes.filter((n) => n.name.startsWith('part_wheel'))
+  const { outlets, plateZ } = body.extras
+  assert.ok(plateZ > 2 && plateZ < 2.5)
+  assert.equal(outlets.length, model === 'avant' || model === 'r6' ? 6 : 3)
+  for (let j = 0; j < outlets.length; j += 3) {
+    const [x, y, z] = outlets.slice(j, j + 3)
+    assert.ok(x > 0 && x < 1 && y > 0 && y < 0.5 && Math.abs(z - plateZ) < 0.1)
+  }
   assert.equal(wheels.length, 4)
+  for (const w of wheels) {
+    assert.ok(
+      manifest.meshes[w.mesh].primitives.some(
+        (p) => manifest.materials[p.material].name === 'rotor',
+      ),
+    )
+  }
   assert.ok(wheels.every((w) => w.mesh !== body.mesh))
   assert.equal(new Set(wheels.map((w) => w.translation.join(','))).size, 4)
   const materials = manifest.meshes[body.mesh].primitives.map(

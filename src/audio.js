@@ -1,12 +1,26 @@
+import r6 from '../art/audio/r6.wav'
+import s8 from '../art/audio/s8.wav'
+import vela from '../art/audio/vela.wav'
+import avant from '../art/audio/avant.wav'
+import rossa from '../art/audio/rossa.wav'
+import iron from '../art/audio/iron.wav'
+import nova from '../art/audio/nova.wav'
+import air from '../art/audio/air.wav'
+import snow from '../art/audio/snow.wav'
+import valve from '../art/audio/valve.wav'
+import panel from '../art/audio/panel.wav'
+import debris from '../art/audio/debris.wav'
+import suspension from '../art/audio/suspension.wav'
+import bump from '../art/audio/bump.wav'
+import skid from '../art/audio/skid.wav'
 import idle from '../art/audio/idle.wav'
 import mid from '../art/audio/mid.wav'
 import high from '../art/audio/high.wav'
 import ignition from '../art/audio/ignition.wav'
-import impact from '../art/audio/impact.wav'
-
-import boost from '../art/audio/boost.wav'
+import impact from '../art/audio/slam.wav'
+import boost from '../art/audio/turbo.wav'
 import crowd from '../art/audio/crowd.wav'
-import glass from '../art/audio/glass.wav'
+import glass from '../art/audio/breakage.wav'
 import gravel from '../art/audio/gravel.wav'
 import pass from '../art/audio/pass.wav'
 import rain from '../art/audio/rain.wav'
@@ -25,7 +39,7 @@ function decode(ctx, bytes, loop = false) {
     bytes.byteOffset + 44,
     (bytes.length - 44) / 2,
   )
-  const overlap = loop ? 360 : 0
+  const overlap = loop ? 1440 : 0
   const buffer = ctx.createBuffer(1, pcm.length - overlap, 24000)
   const a = buffer.getChannelData(0)
   let peak = 0.1
@@ -42,13 +56,22 @@ function decode(ctx, bytes, loop = false) {
 }
 const engineLayers = ['idle', 'mid', 'high']
 
-// Synthesise two revolutions per cycle from individual cylinder impulses.
-// The four firing patterns have different orders, exhaust resonances and redlines.
+// Individual exhaust recordings, playback tuning and level trims.
+// Only the active car needs a decoded buffer.
+const recordings = {
+  r6: [r6, 1.2, 0.83],
+  s8: [s8, 1.02, 0.92],
+  vela: [vela, 0.88, 0.79],
+  avant: [avant, 0.96, 0.91],
+  rossa: [rossa, 1.09, 0.86],
+  iron: [iron, 1, 0.75],
+  nova: [nova, 1.16, 0.87],
+}
+
 export class Sound {
   constructor(settings) {
     this.prefs = settings
     this.voices = new Map()
-    this.waves = {}
     this.targets = new WeakMap()
     this.passTime = -1
     this.last = 0
@@ -73,10 +96,17 @@ export class Sound {
     this.motors = this.gain(this.master, 1)
     this.effects = this.gain(this.master, 1)
     this.bus = this.gain(this.effects, 0)
+    this.tires = this.gain(this.bus, 0)
     this.engine = this.gain(this.motors, 0)
     this.clips = {}
     for (const [name, bytes] of Object.entries({
       ignition,
+      valve,
+      panel,
+      debris,
+      suspension,
+      bump,
+      skid,
       impact,
       boost,
       crowd,
@@ -88,6 +118,8 @@ export class Sound {
     }))
       this.clips[name] = decode(c, bytes)
     for (const [name, bytes] of Object.entries({
+      air,
+      snow,
       idle,
       mid,
       high,
@@ -103,21 +135,6 @@ export class Sound {
     this.filter.type = 'lowpass'
     this.filter.Q.value = 1
     this.filter.connect(this.engine)
-    for (const cylinders of [5, 6, 8, 10]) {
-      const real = new Float32Array(129),
-        imag = new Float32Array(129)
-      for (let k = 1; k <= 128; k++)
-        for (let j = 0; j < cylinders; j++) {
-          const pulse =
-            j / cylinders +
-            (cylinders === 8 ? 0.009 : 0.004) * Math.sin(j * 5.43)
-          const strength =
-            (1 + 0.28 * Math.cos(j * 4.7)) / (1 + (k / cylinders) ** 1.46)
-          real[k] += strength * Math.cos(2 * Math.PI * pulse * k)
-          imag[k] += strength * Math.sin(2 * Math.PI * pulse * k)
-        }
-      this.waves[cylinders] = c.createPeriodicWave(real, imag)
-    }
     this.levels()
   }
   gain(out, value) {
@@ -131,14 +148,6 @@ export class Sound {
     this.set(this.master.gain, this.prefs.mute ? 0 : 0.72)
     this.set(this.effects.gain, this.prefs.effects / 100)
     this.set(this.motors.gain, this.prefs.engine / 100)
-  }
-  tone(type, out) {
-    const osc = this.ctx.createOscillator()
-    const amp = this.gain(out, 0)
-    osc.type = type
-    osc.connect(amp)
-    osc.start()
-    return { osc, amp }
   }
   // Start a source on demand. Silent layers release the source after a short ramp.
   loop(name, level, rate, pan = 0, output = this.bus) {
@@ -189,7 +198,7 @@ export class Sound {
     src.start()
     src.stop(now + length + 0.02)
   }
-  oneShot(name, level, rate = 1, output = this.bus, pan = 0) {
+  oneShot(name, level, rate = 1, output = this.bus, pan = 0, delay = 0) {
     if (!this.ctx || this.prefs.mute) return
     const src = this.ctx.createBufferSource()
     src.buffer = this.clips[name]
@@ -200,7 +209,7 @@ export class Sound {
       stereo.pan.value = pan
       src.connect(stereo).connect(amp)
     } else src.connect(amp)
-    src.start()
+    src.start(this.ctx.currentTime + delay)
   }
   startCar() {
     this.oneShot('ignition', 1.12, 0.97, this.engine)
@@ -219,82 +228,98 @@ export class Sound {
       this.set(this.engine.gain, 0)
       this.set(this.bus.gain, 0)
       for (const name of this.voices.keys()) this.loop(name, 0)
-      if (this.exhaust) {
-        for (const voice of [this.exhaust, this.bass]) {
-          this.set(voice.amp.gain, 0, 0.014)
-          voice.osc.stop(t + 0.09)
-        }
-        this.exhaust = this.bass = null
-      }
       return
     }
     if (!entering && t - this.last < 0.021) return
     this.last = t
     if (entering && count) {
       this.launched = false
+      this.skidTime = -1
+      this.vertical = 0
       this.passTime = -1
       this.gear = 1
     }
-    const rpm = count
-      ? 1300 + 1800 * Math.max(0, Math.sin(t * 7))
-      : r.rpm * (1 - 0.42 * slowdown)
     const load = controls.gas || r.boost || count
     const speed = Math.min(r.v / 100, 1.15)
-    this.set(this.engine.gain, r.shift ? 0.18 : load ? 0.49 : 0.245)
+    const rpm = count
+      ? 1300 + 1800 * Math.max(0, Math.sin(t * 7))
+      : (r.rpm +
+          (r.flying && load ? Math.max(0, r.car.rpm - r.rpm) * 0.6 : 0)) *
+        (1 - 0.42 * slowdown)
+    this.set(this.engine.gain, r.shift ? 0.18 : load ? 0.54 : 0.29)
     this.set(this.bus.gain, count ? 0 : 1)
-    this.set(this.filter.frequency, 240 + rpm * (load ? 0.45 : 0.21))
-    if (!this.exhaust) {
-      this.exhaust = this.tone('sine', this.filter)
-      this.exhaust.amp.gain.value = 0.33
-      this.bass = this.tone('triangle', this.engine)
-      this.bass.amp.gain.value = 0.29
-      this.cylinders = null
-      this.exhaust.osc.frequency.value = rpm / 120
-      this.bass.osc.frequency.value = rpm / 60
-    }
-    if (this.cylinders !== r.car.cyl) {
-      this.cylinders = r.car.cyl
-      this.exhaust.osc.setPeriodicWave(this.waves[this.cylinders])
-    }
-    this.set(
-      this.exhaust.osc.frequency,
-      (rpm / 120) * (1 + 0.004 * Math.sin(t * 39)),
-    )
+    this.set(this.tires.gain, r.flying || !r.drift ? 0 : 1, 0.012)
+    this.set(this.filter.frequency, 520 + rpm * (load ? 0.96 : 0.47))
     const rev = Math.min(1, Math.max(0, (rpm - 940) / (r.car.rpm - 940)))
     const pitch = 1.08 - 0.012 * r.car.cyl
+    const key = r.car.voice
+    const [bytes, tuning, trim] = recordings[key]
+    if (this.motor !== key) {
+      if (this.motor) {
+        this.loop(this.motor, 0)
+        delete this.clips[this.motor]
+      }
+      this.clips[key] = decode(this.ctx, bytes, true)
+      this.motor = key
+    }
+    this.loop(
+      key,
+      trim * (0.58 + rev * 0.42),
+      tuning * (0.61 + rev * 0.92),
+      0,
+      this.filter,
+    )
     for (let i = 0; i < engineLayers.length; i++) {
       const mix = Math.max(0, 1 - Math.abs(rev * 2 - i))
       this.loop(
         engineLayers[i],
-        mix * (load ? 1.32 : 0.97),
+        mix * (load ? 0.74 : 0.59),
         (0.89 + rev * 0.78) * pitch,
         0,
         this.engine,
       )
     }
-    this.set(this.bass.osc.frequency, rpm / 60)
     if (!count) {
       this.ambience(r, speed, controls.brake)
       if (entering && finale) this.oneShot('crowd', 0.59)
       if (!finale && !this.launched && r.v > 1 && load) {
         this.launched = true
-        this.oneShot('rev', 0.26, pitch, this.engine)
+        this.oneShot('rev', 0.17, pitch, this.engine)
       }
-      if (r.flying && !this.flying) this.oneShot('boost', 0.48, 0.77)
+      if (r.flying && !this.flying) this.oneShot('suspension', 0.32, 1.16)
+      if (r.jumps > this.jumps || (this.flying && !r.flying && r.landing)) {
+        const compression = Math.min(
+          1,
+          Math.max(0.35, -(this.vertical || -8) / 13),
+        )
+        this.oneShot('panel', 0.48 * compression, 0.61)
+        this.oneShot('bump', 0.28 + 0.28 * compression, 1.36)
+        this.oneShot('suspension', 0.46 * compression, 0.88, this.bus, 0, 0.066)
+        if (r.stage.land === 'desert') this.oneShot('gravel', 0.39, 1.28)
+      }
+      if (r.boost && !this.boost) this.oneShot('boost', 0.94, 1.02)
+      if (this.boost && !r.boost)
+        this.oneShot('valve', 0.49, 0.92 + speed * 0.21)
       if (
-        r.jumps > this.jumps ||
-        (finale && this.flying && !r.flying && r.landing)
+        r.drift &&
+        !this.drift &&
+        !r.flying &&
+        r.v > 10 &&
+        t - (this.skidTime ?? -1) > 0.78
       ) {
-        this.burst(132, 0.59, 0.32, 39)
-        this.oneShot('gravel', 0.54, 1.52)
+        this.oneShot(
+          'skid',
+          r.stage.land === 'snow' ? 0.08 : 0.27,
+          0.91 + speed * 0.13,
+          this.tires,
+        )
+        this.skidTime = t
       }
-      if (r.boost && !this.boost) {
-        this.oneShot('boost', 0.86, 1.09)
-        this.burst(196, 0.13, 0.45, 865)
-      }
-      if (!finale) this.events(r, speed, pitch, t)
+      if (!finale) this.events(r, speed, t, slowdown)
     }
     this.gear = r.gear
+    this.drift = r.drift
+    this.vertical = r.vertical
     this.jumps = r.jumps
     this.flying = r.flying
     this.nearMiss = r.nearMiss
@@ -306,16 +331,23 @@ export class Sound {
   ambience(r, speed, brake) {
     const wet = r.stage.sky === 'rain'
     const snow = r.stage.land === 'snow'
-    this.loop('road', r.flying ? 0 : 0.33 * speed, 0.71 + speed * 0.72)
+    this.loop('road', r.flying || snow ? 0 : 0.31 * speed, 0.71 + speed * 0.72)
+    this.loop('snow', r.flying || !snow ? 0 : 0.31 * speed, 0.86 + speed * 0.65)
+    const height = Math.min(1, (r.lift || 0) / 5)
+    this.loop(
+      'air',
+      r.flying ? 0.24 + 0.26 * height : 0,
+      0.83 + speed * 0.31 - height * 0.23,
+    )
     this.loop(
       'wind',
-      r.flying ? 0.47 : r.boost ? 0.42 : 0.32 * speed * speed,
+      r.flying ? 0.29 : r.boost ? 0.42 : 0.32 * speed * speed,
       0.77 + speed * 0.59,
     )
     this.loop('rain', wet ? 0.21 + speed * 0.12 : 0, 0.98 + 0.1 * speed)
     this.loop(
       'scrape',
-      r.wall ? Math.min(0.71, speed * 1.4) : 0,
+      r.wall && !r.flying ? Math.min(0.71, speed * 1.4) : 0,
       0.74 + speed * 0.55,
       Math.sign(r.wall || 0) * 0.67,
     )
@@ -360,22 +392,31 @@ export class Sound {
       this.pan,
     )
   }
-  events(r, speed, pitch, t) {
+  events(r, speed, t, slowdown) {
     if (r.gear !== this.gear) {
-      this.oneShot('shift', 0.34, r.gear > this.gear ? 1.33 : 1.03)
-      this.burst(116, 0.21, 0.145, 46)
+      this.oneShot('shift', 0.38, r.gear > this.gear ? 1.33 : 1.03)
     }
-    if (r.takedowns > this.takedowns) {
-      this.oneShot('impact', 0.74, 0.74)
-      this.oneShot('glass', 0.69, pitch, this.bus, this.pan)
-      this.burst(173, 0.47, 0.58, 38)
-    } else if (r.impacts > this.impacts) {
-      this.oneShot('impact', r.crash ? 0.93 : 0.38, r.crash ? 0.81 : 1.17)
-      if (r.crash) {
-        this.oneShot('glass', 0.79, 0.93)
-        this.burst(93, 0.61, 0.96, 23)
+    const knockout = r.takedowns > this.takedowns
+    if (knockout || r.impacts > this.impacts) {
+      const target = knockout && r.bots[r.victim]
+      const side = target ? (target.x - r.x) * 0.4 : r.impactSide
+      const pan = Math.max(-0.8, Math.min(0.8, side))
+      const force = knockout ? 1 : Math.min(1, r.force / 20)
+      const rate = (1.16 - force * 0.3) * (1 - 0.26 * slowdown)
+      this.oneShot('panel', 0.28 + 0.6 * force, rate, this.bus, pan)
+      if (force > 0.4 || r.crash)
+        this.oneShot(
+          'impact',
+          0.57 + 0.48 * force,
+          rate * 0.93,
+          this.bus,
+          pan,
+          0.015,
+        )
+      if (knockout || r.crash) {
+        this.oneShot('glass', 0.86, rate * 1.14, this.bus, pan, 0.064)
+        this.oneShot('debris', 0.54, rate, this.bus, pan * 0.65, 0.115)
       }
-      this.burst(120, Math.min(0.62, 0.23 + r.force * 0.01), 0.45, 32)
     }
     if (r.picked > this.picked) {
       const tone = [540, 820, 430][r.lastKind]

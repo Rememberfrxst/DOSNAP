@@ -559,7 +559,7 @@ async function init() {
       }
     }
     cam.updateProjectionMatrix()
-    fx(pose, dt, mode === 'run' || show)
+    fx(pose, dt, mode === 'run' || show, fleet[prefs.car].nozzles)
     rubber(pose, mode === 'run' || show)
     scenery(cam, s, t, quality.distance, pose)
     renderer.render(scene, cam)

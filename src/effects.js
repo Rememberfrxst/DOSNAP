@@ -97,8 +97,8 @@ export function effects(scene, camera) {
     p.alpha = alpha
     return p.position.copy(origin)
   }
-  return (race, dt, active) => {
-    particles(race, dt, active && !race.finale)
+  return (race, dt, active, nozzles) => {
+    particles(race, dt, active && !race.finale, nozzles)
     streaks.visible = active && !!(race.boost || race.flying)
     if (streaks.visible) {
       streaks.position.z = -2.2 + Math.random() * 1.7
@@ -272,7 +272,9 @@ function spray(scene) {
       p.jet = jet
     }
   }
-  return (r, dt, active) => {
+  const outlet = new T.Vector3()
+  const plume = [0x22d5ff, 0x83fbff, 0xffffff]
+  return (r, dt, active, nozzles) => {
     if (current !== r || !active) {
       current = r
       impacts = 0
@@ -327,18 +329,13 @@ function spray(scene) {
     if (r.wall) {
       emit(trackPos(r.s, r.x + r.wall, 0.46), 2, [0xff7d1e, 0xffde6c])
     }
-    if (r.boost) {
-      for (const side of [-1, 1])
-        emit(
-          trackPos(
-            r.s - 2.42,
-            r.x + side * 0.69 - 2.42 * Math.sin(r.yaw),
-            0.32,
-          ),
-          3,
-          [0x22d5ff, 0x83fbff, 0xffffff],
-          true,
-        )
+    if (r.boost && nozzles?.length) {
+      const hull = nozzles[0].parent
+      hull.updateWorldMatrix(true, false)
+      for (const nozzle of nozzles) {
+        outlet.copy(nozzle.position).applyMatrix4(hull.matrixWorld)
+        emit(outlet, nozzles.length === 2 ? 3 : 2, plume, true)
+      }
     }
     if (!mesh.count && !emitted) return
     emitted = false

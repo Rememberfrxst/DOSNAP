@@ -47,7 +47,22 @@ const assert = require('node:assert/strict')
           await context.resume()
           await next
         }
+        const voice = s.voices.get(r.car.voice)
+        const data = voice.src.buffer.getChannelData(0)
+        const fingerprint = data.reduce(
+          (hash, x) => Math.imul(hash ^ Math.round(x * 32767), 16777619),
+          2166136261,
+        )
+        const rate = voice.src.playbackRate.value
         s.play(r, 'pause')
+        // Change cars in the same audio context. No previous motor may survive.
+        const other = new window.Race((i + 1) % 7)
+        s.play(other, 'count')
+        const switched =
+          s.voices.has(other.car.voice) &&
+          !s.voices.has(r.car.voice) &&
+          !s.clips[r.car.voice]
+        s.play(other, 'pause')
         context.resume()
         const samples = (await output).getChannelData(0)
         let peak = 0,
@@ -60,6 +75,10 @@ const assert = require('node:assert/strict')
         }
         readings.push({
           car: r.car.name,
+          motor: r.car.voice,
+          fingerprint,
+          switched,
+          rate,
           peak,
           rms: Math.sqrt(power / samples.length),
           quiet,
@@ -75,10 +94,12 @@ const assert = require('node:assert/strict')
       const sound = new window.Sound({ engine: 100, effects: 100, mute: false })
       const r = new window.Race(2)
       sound.open()
-      const shots = []
+      const shots = [],
+        contacts = []
       const play = sound.oneShot.bind(sound)
       sound.oneShot = (name, ...args) => {
         shots.push(name)
+        if (name === 'panel') contacts.push([args[0], args[3]])
         play(name, ...args)
       }
       sound.play(r, 'count')
@@ -103,12 +124,18 @@ const assert = require('node:assert/strict')
       })
       r.stage = { ...r.stage, sky: 'rain' }
       sound.play(r, 'run', { gas: true })
-      const engine = ['idle', 'mid', 'high']
+      const engine = ['idle', 'mid', 'high', r.car.voice]
       const effects = () =>
         [...sound.voices.keys()].filter((name) => !engine.includes(name)).sort()
       const skid = effects()
+      await advance(0.4)
+      Object.assign(r, { force: 3, impacts: 1, impactSide: -1 })
+      sound.play(r, 'run')
+      await advance(0.55)
+      sound.play(r, 'run')
+      const light = shots.slice(shots.indexOf('panel'))
       await advance(0.7)
-      Object.assign(r, { wall: 0, flying: 1 })
+      Object.assign(r, { wall: 1, flying: 1, drift: 0, lift: 3, vertical: -11 })
       sound.play(r, 'run')
       const flight = effects()
       await advance(1.1)
@@ -116,12 +143,20 @@ const assert = require('node:assert/strict')
         flying: 0,
         jumps: 1,
         boost: 0,
-        impacts: 1,
+        impacts: 2,
         crash: 1,
         takedowns: 1,
         force: 20,
       })
       sound.play(r, 'run')
+      await advance(1.43)
+      Object.assign(r, { impacts: 3, impactSide: 1, force: 26 })
+      sound.play(r, 'run')
+      await advance(1.58)
+      r.stage = { ...r.stage, sky: 'day', land: 'snow' }
+      sound.play(r, 'run')
+      const ice = effects()
+      r.stage = { ...r.stage, sky: 'rain', land: 'palm' }
       await advance(1.8)
       r.slide = true
       r.bots = []
@@ -152,6 +187,9 @@ const assert = require('node:assert/strict')
       return {
         shots,
         skid,
+        ice,
+        light,
+        contacts,
         flight,
         stopped,
         peak,
@@ -170,8 +208,28 @@ const assert = require('node:assert/strict')
       'tyre',
       'wind',
     ])
-    assert.deepEqual(events.flight, ['rain', 'rival', 'wind'])
-    assert.deepEqual(events.stopped.sort(), ['idle', 'rain'])
+    assert.deepEqual(events.flight, ['air', 'rain', 'rival', 'wind'])
+    assert.ok(events.ice.includes('snow') && !events.ice.includes('road'))
+    assert.deepEqual(events.light, ['panel'])
+    assert.equal(events.contacts.length, 4)
+    const [light, , , hard] = events.contacts
+    assert.ok(light[1] < 0 && hard[1] > 0 && hard[0] > light[0])
+    for (const [key, total] of Object.entries({
+      boost: 1,
+      valve: 1,
+      bump: 1,
+      suspension: 2,
+      debris: 2,
+      glass: 2,
+      impact: 2,
+    })) {
+      assert.equal(
+        events.shots.filter((name) => name === key).length,
+        total,
+        key,
+      )
+    }
+    assert.deepEqual(events.stopped.sort(), ['idle', 'rain', 'vela'])
     assert.ok(!events.shots.includes('button'))
     assert.equal(events.voices, 0)
     for (const name of [
@@ -180,7 +238,7 @@ const assert = require('node:assert/strict')
       'shift',
       'boost',
       'pass',
-      'gravel',
+      'skid',
       'impact',
       'glass',
       'crowd',
@@ -194,6 +252,9 @@ const assert = require('node:assert/strict')
         events.power > 1,
     )
     console.log(results)
+    assert.equal(new Set(results.map((r) => r.motor)).size, 7)
+    assert.equal(new Set(results.map((r) => r.fingerprint)).size, 7)
+    assert.ok(results.every((r) => r.rate > 0 && r.switched))
     for (const { peak, rms, quiet } of results) {
       assert.ok(peak < 1 && rms > 0.02 && quiet < 0.001)
     }

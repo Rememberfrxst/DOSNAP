@@ -1,24 +1,34 @@
-# DOSNAP · Redline Coast 13.0
+# DOSNAP · Redline Coast 14.0
 
 An offline arcade racer with seven original Blender cars, four rivals in each of 100 events across 20 regions, touch and tilt steering, a live route map, 2,403 launch ramps, rival takedowns and collectible energy bottles.
 
 [Download Android APK](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/downloads/Redline-Coast.apk) · [Download browser build](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/index.html) · [APK checksum](downloads/SHA256SUMS)
 
-[**Watch the Full HD gameplay trailer**](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/art/dosnap-landscape.mp4) · [Earlier vertical trailer](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/art/dosnap-ad.mp4) · [Compare controls and menus](art/ui-comparison.jpg)
+[**Hear all seven cars in 22 seconds**](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/art/fleet-sounds.mp4) · [Compare the seven models before and after](art/fleet.jpg)
 
-**Four Rivals, One Winner** follows the Falken R6 across a 33-second, 1920 × 1080 landscape edit. The sequence at 00:14 shows the game HUD and touch controls. The trailer uses the game renderer, a controlled driver, scripted touch inputs, custom camera angles and a new stereo score mixed with game audio. Both videos are separate from the offline builds.
+The 14.0 demo uses controlled driving and custom camera angles. Each engine gets two seconds, followed by a drift at 00:14, a rival takedown at 00:16 and a ramp jump at 00:18.5. The stereo track replays the recorded race states through the game's mixer, without music.
+
+[Watch the 13.0 Full HD trailer](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/art/dosnap-landscape.mp4) · [Earlier vertical trailer](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/art/dosnap-ad.mp4) · [Compare controls and menus](art/ui-comparison.jpg)
+
+**Four Rivals, One Winner** follows the Falken R6 across a 33-second, 1920 × 1080 landscape edit. The sequence at 00:14 shows the game HUD and touch controls. The trailer uses the game renderer, a controlled driver, scripted touch inputs, custom camera angles and a new stereo score mixed with game audio. The videos are separate from the offline builds.
 
 ![Mobile gameplay](art/gameplay.png)
 
 ## Start racing
 
-**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 12. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
+**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 13. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
 
 **Browser** users can open the downloaded HTML in a modern browser with WebGL 2, WebAssembly and hardware acceleration. If local HTML is restricted, run `python3 -m http.server 3000` in the project folder and visit `http://localhost:3000`.
 
-**Upgrading from 5.0 through 12.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. The previous 15° setting and the stock 24° setting from 4.0 move to 9° once. Other saved angles stay unchanged. You can set 15° again in Driving. The old plain map gains car markers. A saved detailed panel, side preference or hidden map stays as selected. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
+**Upgrading from 5.0 through 13.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. The previous 15° setting and the stock 24° setting from 4.0 move to 9° once. Other saved angles stay unchanged. You can set 15° again in Driving. The old plain map gains car markers. A saved detailed panel, side preference or hidden map stays as selected. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
 
-## Driving buttons in 13.0
+## Cars and sound in 14.0
+
+Each car has a new front fascia, headlamps, body seams, rear lights, diffuser and exhaust layout. The brake lights respond to braking. Nitro flames and particles follow the position and angle of each exhaust, including the central pair on the Vela XR and the four outlets on the Falken R6 and Voss RS. The paint picks up more of the sky at shallow viewing angles. All seven designs are original.
+
+Under **Settings → Audio**, adjust the engine and effects volumes separately. Try braking into a corner, releasing nitro and landing a jump. Light contact makes a panel knock. Harder hits add a hood slam, and a full crash or takedown adds glass and falling metal on the side of the collision.
+
+## Driving buttons
 
 The six driving controls adapt the [Z4drus design from Uiverse](https://uiverse.io/Z4drus/tough-sloth-76) under the MIT license. Their black faces use 59% opacity. The centered icons stay fully opaque and turn amber on press. The face moves 2 px while the hit box stays in place. Taps are silent. You can switch vibration off under **Settings → Touch**.
 
@@ -135,7 +145,9 @@ Swipe to inspect a car, use the arrows to switch models and tap a swatch to repa
 | Iron V8 | Muscle fastback | Eight cylinders |
 | Nova R5 | Rally hatch | Five cylinders |
 
-Web Audio crossfades three recorded engine loops as revs rise and selects the firing pattern for the current car. The mix includes ignition, revs, gear changes, passing cars, wind, road noise, rain on a car bonnet, metal scrapes, crash glass, landings and crowd cheers. Nearby engines and wall scrapes pan left or right. Tyre squeal changes with grip and speed and drops out during jumps. Nitro combines a recorded swish with a rising tone. All 17 gameplay samples ship offline.
+Web Audio mixes a separate recording for each car with three shared engine loops. Engine speed, throttle, gear changes and slow motion affect pitch, filtering and loudness. The recordings give each fictional engine a different tone. They are not exact simulations of the cylinder layouts in the table.
+
+All 32 samples ship offline. The mixer switches between tyres on snow and dry road noise. Nearby engines and scrapes pan left or right. In flight, rushing air replaces road contact. The descent speed affects the suspension and body sounds at touchdown. Nitro uses turbo spool and a short pressure release. Countdown and pickup cues still use generated tones.
 
 ## Levels
 
@@ -246,7 +258,7 @@ Surface photos from Poly Haven are [CC0](https://polyhaven.com/license). The gam
 
 The building and landscape textures also use Poly Haven’s [Clay Roof Tiles 02](https://polyhaven.com/a/clay_roof_tiles_02), [Concrete Pavement](https://polyhaven.com/a/concrete_pavement), [Leafy Grass](https://polyhaven.com/a/leafy_grass), [White Plaster 02](https://polyhaven.com/a/white_plaster_02) and [Weathered Plank Siding](https://polyhaven.com/a/weathered_plank_siding) under CC0.
 
-The [Freesound credits](art/audio/SOURCES.md) list the 13 CC0 clips added in 8.0, their creators, source links and cuts. The former button sound is excluded from the 13.0 build.
+The [Freesound credits](art/audio/SOURCES.md) list the 13 CC0 clips added in 8.0, their creators, source links and cuts. The [18 new recordings in 14.0](art/audio/SOURCES.md#version-14-recordings) replace the earlier boost, impact and glass effects and add engine and terrain layers. The button sound stays out of the build.
 
 Audio samples from OpenGameArt are [CC0](https://creativecommons.org/publicdomain/zero/1.0/) and converted to mono 24 kHz PCM for offline playback.
 
