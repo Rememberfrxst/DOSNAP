@@ -4,7 +4,9 @@ An offline arcade racer with seven original Blender cars, four rivals in each of
 
 [Download Android APK](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/downloads/Redline-Coast.apk) · [Download browser build](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/index.html) · [APK checksum](downloads/SHA256SUMS)
 
-[See all seven cars, abilities and prices](art/garage-guide.jpg) · [Upgrade screen](art/workshop.png)
+[**Watch the 30-second trailer · 1080p60**](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/art/earn-your-speed.mp4) · [See all seven cars, abilities and prices](art/garage-guide.jpg) · [Upgrade screen](art/workshop.png)
+
+**Earn Your Speed** uses 1,800 individually rendered frames from a controlled drive, with custom cameras, slow motion, titles, a stereo score and gameplay audio. The trailer shows the new bodywork, headlights and bends. Its frame rate describes the video. Gameplay performance depends on the device.
 
 [Hear the 14.0 engine demo](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/art/fleet-sounds.mp4) · [Compare the seven models before and after](art/fleet.jpg)
 
