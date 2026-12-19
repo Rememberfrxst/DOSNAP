@@ -4,6 +4,7 @@ const core = new WebAssembly.Module(
 )
 // Only keep the latest sampled road for quick restarts.
 let cachedStage, cachedRoad
+import { specFor } from './garage.js'
 import { models, levels } from './stages.js'
 const { sin, min, max } = Math
 export const clamp = (x, a, b) => max(a, min(x, b))
@@ -50,13 +51,13 @@ function sampleCourse(course) {
   return cachedRoad
 }
 export class Race {
-  constructor(car = 0) {
+  constructor(car = 0, garage) {
     const wasm = new WebAssembly.Instance(core, { math: Math }).exports
     const array = (ptr, size) => new Float64Array(wasm.memory.buffer, ptr, size)
     const record = (ptr, names, i) =>
       bind({}, array(ptr + i * names.length * 8, names.length), names)
     this.stage = stage
-    this.car = models[car]
+    this.car = specFor(car, garage, stage)
     this.wasm = wasm
     const course = sampleCourse(stage)
     if (course.length > wasm.sampleCapacity() * 3)
@@ -82,7 +83,7 @@ export class Race {
     this.rank = 5
     this.rpm = 920
     this.integrity = 100
-    this.charge = 45
+    this.charge = this.car.startCharge
     this.bots = [-6, 3, 6, -3].map((x, i) => {
       const rival = models[(car + 1 + i) % models.length]
       return Object.assign(record(wasm.opponents(), fields.Opponent, i), {

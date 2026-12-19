@@ -214,6 +214,13 @@ export function route(id) {
     radius *
     (0.105 + 0.027 * turn + 0.009 * kind) *
     (land === 'snow' ? 0.69 : sky === 'rain' ? 0.8 : 1)
+  // Tightening bends on the second half of each switchback. A smooth
+  // entry and exact derivative keep roadside objects, AI and tyres aligned.
+  const danger =
+    kind === 4 || (kind === 0 && zone >= 3) || (kind === 1 && endurance)
+  const switchback =
+    (danger ? 1.74 : 1.26) *
+    (land === 'snow' ? 0.76 : sky === 'rain' ? 0.82 : 1)
   const start = id === 0 ? 315 : 92
   function bends(s, derivative) {
     if (s <= start) return 0
@@ -224,7 +231,12 @@ export function route(id) {
     const envelope = entry * density
     const a = s / radius + phase * 0.57,
       b = s / 31 + phase * 0.29
-    const shift = strength * Math.sin(a) + 0.76 * Math.sin(b)
+    const tight = s / (36 + kind) + phase * 0.81
+    const width = 3.38 * switchback
+    const u2 = Math.min(1, Math.max(0, (s - (id === 0 ? 710 : 205)) / 180))
+    const fade = u2 ** 3 * (10 - 15 * u2 + 6 * u2 * u2)
+    const weave = width * Math.sin(tight)
+    const shift = strength * Math.sin(a) + 0.76 * Math.sin(b) + fade * weave
     if (!derivative) return envelope * shift
     return (
       (((u * (1 - u)) / 30) * density +
@@ -232,7 +244,11 @@ export function route(id) {
           ? (entry * 0.39 * Math.cos(cycle)) / (223 + 13 * kind)
           : 0)) *
         shift +
-      envelope * ((strength * Math.cos(a)) / radius + (0.76 * Math.cos(b)) / 31)
+      envelope *
+        ((strength * Math.cos(a)) / radius +
+          (0.76 * Math.cos(b)) / 31 +
+          (fade * width * Math.cos(tight)) / (36 + kind) +
+          ((u2 * u2 * (1 - u2) ** 2) / 6) * weave)
     )
   }
   const center = (s) =>
@@ -293,6 +309,7 @@ export function route(id) {
     sky === 'rain' ? 0.8 : land === 'snow' ? 0.74 : land === 'desert' ? 0.94 : 1
   return {
     id,
+    danger,
     sectors,
     endurance,
     course: courses[zone][kind],

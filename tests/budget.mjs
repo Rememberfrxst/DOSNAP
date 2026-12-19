@@ -10,7 +10,11 @@ Object.assign(globalThis, {
   devicePixelRatio: 3,
   localStorage: {},
 })
-const { display, profiles } = await import('../src/mobile.js')
+const { display, profiles, raceLimit } = await import('../src/mobile.js')
+assert.equal(raceLimit(profiles.AUTO, true), 120)
+assert.equal(raceLimit(profiles.HD, true), 120)
+assert.equal(raceLimit(profiles.ECO, true), 30)
+assert.equal(raceLimit(profiles.AUTO, false), 60)
 let ratio
 const controller = display(
   {

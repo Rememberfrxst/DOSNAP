@@ -8,7 +8,7 @@
 <body data-mode="loading">
 <canvas id="race"></canvas>
 <div class="vignette"></div><div id="surge"></div><div id="impact"></div>
-<header><div class="brand"><i></i><i></i><i></i>DOSNAP<span id="costars"></span></div>
+<header><div class="brand"><i></i><i></i><i></i>DOSNAP<span id="costars"></span><span class="wallet" id="cash" aria-label="Nitro Coins"></span></div>
 <div class="tools">
 <button id="quality" aria-label="Graphics mode. Tap to cycle Auto, Eco and HD"><svg viewBox="0 0 24 24"><path d="M6 19V14M12 19V10M18 19V5" stroke-width="4"/></svg><span>AUTO</span></button>
 <button id="sound" aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="on" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path class="off" d="M16 10L21 15M16 15L21 10"/></svg></button>
@@ -70,12 +70,12 @@ MIT License, Copyright (c) Z4drus (Z4drus)
 <div id="count"></div>
 <div id="showtime"><div class="flagLine"></div><strong>FINISH</strong><span id="crossing"></span>
 <button id="skip">SKIP <svg viewBox="0 0 24 24"><path d="M5 4l11 8-11 8ZM19 4v16"/></svg></button></div>
-<div id="overlay"><div><div class="tag">REDLINE COAST</div><h2 id="title"></h2><p id="summary"></p>
+<div id="overlay"><div><div class="tag">REDLINE COAST</div><h2 id="title"></h2><p id="summary"></p><div id="payday" aria-live="polite"></div>
 <button class="primary" id="resume">RESUME</button><button id="restart"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1.9 6M4 4v7h7"/></svg>RESTART</button><button id="tune"><svg viewBox="0 0 24 24"><path d="M3 7H7M13 7H21M3 17H12M18 17H21"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>SETTINGS</button><button id="home"><svg viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H14V14H10V21H3Z"/></svg>MAIN MENU</button></div></div>
 
 <section id="drawer" hidden>
 <div class="sheet">
-<div class="heading"><h2 id="panelTitle"></h2><button id="closePanel" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
+<div class="heading"><h2 id="panelTitle"></h2><div id="garageTools"><span class="wallet" id="bank" aria-label="Nitro Coins"></span><button id="upgrade" data-variant="secondary"><svg viewBox="0 0 24 24"><path d="M5 17l7-6 7 6M5 10l7-6 7 6"/></svg>UPGRADE</button></div><button id="closePanel" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
 <div id="content"></div>
 </div>
 </section>

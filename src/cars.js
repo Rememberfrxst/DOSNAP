@@ -12,7 +12,7 @@ import s8 from '../art/s8.glb'
 import avant from '../art/avant.glb'
 import { models } from './stages.js'
 import { texture, plane, trackPos } from './world.js'
-import { heading, grade } from './race.js'
+import { heading, grade, stage } from './race.js'
 
 // Bake the track's actual sky into a shared environment once per load.
 // Three caches the cube conversion, so retire the previous map as a unit.
@@ -79,6 +79,26 @@ function radial(inner, outer) {
 const shadow = radial('#03010eff', '#070418ef'),
   red = radial('#ff2305ef', '#ff001262'),
   blue = radial('#ccffff', '#05a6ffbd')
+// A small optical falloff over each physical projector. Faces forward only.
+const projector = texture(256, 128, (ctx, w, h) => {
+  ctx.translate(w / 2, h / 2)
+  for (const [width, height, opacity] of [
+    [95, 58, 0.33],
+    [124, 3, 0.45],
+    [31, 21, 0.85],
+  ]) {
+    ctx.save()
+    ctx.scale(width, height)
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+    g.addColorStop(0, 'white')
+    g.addColorStop(0.3, '#adddff99')
+    g.addColorStop(1, '#638cff00')
+    ctx.globalAlpha = opacity
+    ctx.fillStyle = g
+    ctx.fillRect(-1, -1, 2, 2)
+    ctx.restore()
+  }
+})
 const plate = texture(256, 72, (c) => {
   c.fillStyle = '#0c0b16'
   c.fillRect(0, 0, 256, 72)
@@ -104,8 +124,10 @@ export async function cars(scene) {
     const car = new T.Group(),
       frame = design.scene
     car.add(frame)
-    const { outlets, plateZ } = frame.getObjectByName('part_body').userData
+    const { outlets, plateZ, bulb } =
+      frame.getObjectByName('part_body').userData
     const rear = plateZ - 2.377
+    const roadPhase = { value: 0 }
     let tailLens
     const wheels = [],
       paints = []
@@ -120,10 +142,10 @@ export async function cars(scene) {
       const name = o.material.name
       const [base, shine, reflect] =
         {
-          paint: [color, 178, 0.116],
+          paint: [color, 212, 0.143],
           tint: [0x560715, 115, 0.18],
           brake: [0xfc3d0b, 42, 0.04],
-          glass: [0x041020, 210, 0.187],
+          glass: [0x06162b, 228, 0.24],
           carbon: [0x181a23, 80, 0.062],
           black: [0x06060c, 35, 0.05],
           rubber: [0x14121d, 11, 0.012],
@@ -156,10 +178,14 @@ export async function cars(scene) {
         o.material.onBeforeCompile = (shader) => {
           // Reflect the sky per fragment on large curved panels. Shading
           // the sill and glass at grazing angles uses the same sky texture.
+          shader.uniforms.roadPhase = roadPhase
           const reflection = T.ShaderChunk.envmap_fragment
             .replace(
               'vec3 reflectVec = vReflect;',
-              'vec3 reflectVec = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);',
+              `vec3 reflectVec = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
+               // Roadside highlights scroll across curved panels. Keep the
+               // upper sky registered to the sun as the car moves.
+               reflectVec.x+=.14 * (1.-smoothstep(.0,.48,abs(reflectVec.y))) * sin(roadPhase+reflectVec.z*4.);`,
             )
             .replaceAll(
               'specularStrength * reflectivity',
@@ -172,11 +198,15 @@ export async function cars(scene) {
               '#include <begin_vertex>\n panelHeight = position.y;',
             )
           shader.fragmentShader =
-            'varying float panelHeight;\n' +
+            'varying float panelHeight; uniform float roadPhase;\n' +
             shader.fragmentShader.replace(
               '#include <envmap_fragment>',
               reflection +
-                '\n outgoingLight *= .49 + .51 * smoothstep(.14,1.06,panelHeight);',
+                `
+                float rim = 1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+                float band = max(0.,1.-abs(reflectVec.y-.18)*9.);
+                outgoingLight += vec3(.63,.79,1.) * (.05+.13*rim) * band*band;
+                outgoingLight *= .4 + .6 * smoothstep(.09,1.03,panelHeight);`,
             )
         }
       }
@@ -223,6 +253,20 @@ export async function cars(scene) {
       jets = [],
       nozzles = []
     for (const sign of [-1, 1]) {
+      const beam = plane(
+        projector,
+        1.51,
+        0.66,
+        frame,
+        sign * bulb[0],
+        bulb[1],
+        bulb[2],
+      )
+      beam.rotation.y = Math.PI - sign * 0.22
+      beam.material.side = T.FrontSide
+      beam.material.blending = T.AdditiveBlending
+      beam.userData.front = true
+      lights.push(beam)
       let glow = plane(red, 1.45, 0.44, frame, sign * 0.69, tail, 2.376 + rear)
       glow.material.blending = T.AdditiveBlending
       lights.push(glow)
@@ -277,6 +321,7 @@ export async function cars(scene) {
       car.visible = visible
       if (!visible) return
       const { s, x, v, vx = 0, drift, boost } = state
+      roadPhase.value = s * 0.34
       if (appliedColor !== paintColor) {
         for (const paint of paints) paint.color.set(paintColor)
         appliedColor = paintColor
@@ -352,8 +397,11 @@ export async function cars(scene) {
       }
       tailLens.color.setHex(braking ? 0xff7963 : 0xff1824)
       for (let lamp of lights)
-        lamp.material.opacity =
-          lamp.parent === car && altitude > 0.24
+        lamp.material.opacity = lamp.userData.front
+          ? stage.sky === 'night' || stage.sky === 'rain'
+            ? 1
+            : 0.57
+          : lamp.parent === car && altitude > 0.24
             ? 0
             : state.stun
               ? 0.2

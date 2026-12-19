@@ -29,26 +29,31 @@ modal.addEventListener('cancel', (e) => {
 modal.onclick = (e) => {
   if (e.target === modal) dismiss()
 }
-export function picker(trigger, title, values, current, onSelect) {
+export function sheet(trigger, title, populate) {
   if (modal.open) return
   restore = trigger
   document.getElementById('pickTitle').textContent = title
   rows.replaceChildren()
-  for (const [key, label] of values) {
-    const row = GameButton(document.createElement('button'), 'ghost')
-    row.dataset.value = key
-    row.setAttribute('aria-pressed', key === current)
-    row.textContent = label
-    if (key === current) row.insertAdjacentHTML('beforeend', glyph('check'))
-    row.onclick = () => {
-      if (closing) return
-      dismiss()
-      if (key !== current) onSelect(key)
-    }
-    rows.append(row)
-  }
+  populate(rows)
   modal.showModal()
   const selected = rows.querySelector('[aria-pressed=true]') || closeButton
   selected.focus({ preventScroll: true })
   selected.scrollIntoView({ block: 'nearest' })
+}
+export function picker(trigger, title, values, current, onSelect) {
+  return sheet(trigger, title, (rows) => {
+    for (const [key, label] of values) {
+      const row = GameButton(document.createElement('button'), 'ghost')
+      row.dataset.value = key
+      row.setAttribute('aria-pressed', key === current)
+      row.textContent = label
+      if (key === current) row.insertAdjacentHTML('beforeend', glyph('check'))
+      row.onclick = () => {
+        if (closing) return
+        dismiss()
+        if (key !== current) onSelect(key)
+      }
+      rows.append(row)
+    }
+  })
 }

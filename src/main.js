@@ -1,3 +1,4 @@
+import { award } from './garage.js'
 import { feedback } from './game-button.js'
 import { ImpactClock } from './impact.js'
 import { daylight } from './daylight.js'
@@ -8,7 +9,7 @@ import { createTilt } from './tilt.js'
 import { menu as setupMenu, prefs, save, idLabel } from './menu.js'
 import { Sound } from './audio.js'
 import { levels, passed, objective, stars } from './stages.js'
-import { phone as mobile, display, touchControls } from './mobile.js'
+import { phone as mobile, display, touchControls, raceLimit } from './mobile.js'
 import * as T from 'three'
 import { Race, finish, clamp, heading, grade, setStage, stage } from './race.js'
 import { world, trackPos, disposeTrack } from './world.js'
@@ -36,14 +37,14 @@ const { sample: input, reset: release } = drivingInput(
   mobile,
 )
 let mode = 'loading',
-  race = new Race(prefs.car),
+  race = new Race(prefs.car, prefs.garage),
   count = 3,
   rotate = 0
 let ui, loadTrack
 function select(id) {
   prefs.id = id
   setStage(id)
-  race = new Race(prefs.car)
+  race = new Race(prefs.car, prefs.garage)
   loadTrack()
   ui.refresh()
   save()
@@ -64,7 +65,7 @@ function start() {
   if (body.dataset.panel || mode === 'loading') return
   release()
   sound.open()
-  race = new Race(prefs.car)
+  race = new Race(prefs.car, prefs.garage)
   count = 3
   change('count')
   sound.startCar()
@@ -77,6 +78,7 @@ function pause() {
     return
   }
   if (mode !== 'run') return
+  $('payday').textContent = ''
   $('title').textContent = 'PAUSED'
   $('overlay').querySelector('.tag').textContent = stage.name.toUpperCase()
   $('summary').textContent = stage.goal
@@ -138,6 +140,14 @@ function notice(r) {
 function finishRace() {
   const clear = passed(race),
     prev = prefs.records[stage.id]
+  const payout = award(prefs.garage, race, stars(race), prev)
+  $('payday').textContent = clear
+    ? '+' +
+      payout +
+      ' NITRO COINS   /   ' +
+      prefs.garage.coins.toLocaleString('en-US') +
+      ' NC'
+    : 'CLEAR THE OBJECTIVE TO EARN NITRO COINS'
   const best = !prev?.time || race.time < prev.time
   prefs.records[stage.id] = {
     clear: clear || !!prev?.clear,
@@ -146,6 +156,7 @@ function finishRace() {
     time: best ? race.time : prev.time,
   }
   save()
+  ui.refresh()
   $('overlay').querySelector('.tag').textContent =
     idLabel(stage.id) + ' / ' + stage.name.toUpperCase()
   $('title').textContent = clear ? 'CLEARED' : 'TRY AGAIN'
@@ -191,7 +202,7 @@ $('resume').onclick = () => {
   } else pause()
 }
 $('home').onclick = () => {
-  race = new Race(prefs.car)
+  race = new Race(prefs.car, prefs.garage)
   change('menu')
 }
 $('sound').onclick = () => {
@@ -342,7 +353,10 @@ async function init() {
     if (document.hidden || mode === 'pause' || mode === 'finish') return
     if (body.dataset.panel && body.dataset.panel !== 'Garage') return
     const quality = screenProfile.quality
-    const fps = mode === 'menu' && mobile.matches ? 20 : quality.fps
+    const fps =
+      mode === 'menu' && mobile.matches
+        ? 20
+        : raceLimit(quality, prefs.fastDisplay)
     // Read controls and step physics on every display callback. The draw budget
     // can stay at 30/60 even on a 90/120 Hz phone.
     const draw = lastMode !== mode || resetClock || now >= due - 1
@@ -400,16 +414,17 @@ async function init() {
     const menu = mode === 'menu',
       portrait = cam.aspect <= 1
     const showcase = body.dataset.panel === 'Garage'
-    fleet[prefs.car](
+    const carId = showcase ? ui.preview() : prefs.car
+    fleet[carId](
       pose,
       dt,
       true,
       pose.braking || controls.brake || drift,
       0,
-      prefs.paint[prefs.car] ?? undefined,
+      prefs.paint[carId] ?? undefined,
     )
     for (let j = 1; j < fleet.length; j++) {
-      const i = (prefs.car + j) % fleet.length
+      const i = (carId + j) % fleet.length
       const b = race.bots[j - 1]
       fleet[i](
         b,
@@ -539,6 +554,23 @@ async function init() {
         hudText('items', '⚡ ' + race.picked + '   ·   ' + race.coins + ' PTS')
         hudText('status', 'BODY ' + Math.ceil(race.integrity) + '%')
         const turn = heading(s) - heading(s + 28 + v * 0.67)
+        // Estimate steering demand half a second ahead, using the same grip
+        // and downforce as drive.cpp. Only show a brake cue near the limit.
+        const apex = s + v * 0.55
+        const demand =
+          (Math.abs(heading(apex + 7) - heading(apex - 7)) *
+            v *
+            Math.cos(heading(apex))) /
+          14
+        const available =
+          (1.26 *
+            race.car.grip *
+            stage.surface *
+            (1 + Math.min(0.22, 0.000017 * v * v))) /
+          (1 + 0.011 * v)
+        const brakeCue =
+          !race.flying && !race.drift && v > 52 && demand > 0.87 * available
+        $('direction').classList.toggle('brakeCue', brakeCue)
         hudText(
           'direction',
           mode === 'run' &&
@@ -547,8 +579,12 @@ async function init() {
             !race.crash &&
             !race.wall
             ? turn < 0
-              ? '❮❮  LEFT'
-              : 'RIGHT  ❯❯'
+              ? brakeCue
+                ? '❮❮  BRAKE LEFT'
+                : '❮❮  LEFT'
+              : brakeCue
+                ? 'BRAKE RIGHT  ❯❯'
+                : 'RIGHT  ❯❯'
             : '',
         )
         hudText('notice', notice(race))
@@ -559,7 +595,7 @@ async function init() {
       }
     }
     cam.updateProjectionMatrix()
-    fx(pose, dt, mode === 'run' || show, fleet[prefs.car].nozzles)
+    fx(pose, dt, mode === 'run' || show, fleet[carId].nozzles)
     rubber(pose, mode === 'run' || show)
     scenery(cam, s, t, quality.distance, pose)
     renderer.render(scene, cam)

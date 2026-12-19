@@ -44,7 +44,8 @@ static Ramp decks[maxRamps];
 API(ramps) Ramp *ramps() { return decks; }
 API(rampCapacity) int rampCapacity() { return maxRamps; }
 struct Spec {
-  double mass, top, drive, grip, brakes, rpm, finish, surface, level, rampCount;
+  double mass, top, drive, grip, brakes, rpm, finish, surface, level, rampCount,
+      boostBurn, boostPower, driftCharge, brakeCharge, damageScale, koCharge;
 };
 struct Sample {
   double heading, invArc, gradient;
@@ -138,7 +139,7 @@ static void impact(double force, double side, double front) {
   d.cleanDistance = 0;
   d.chain = 0;
   const double damage = clamp((force - 1) * 1.95 * 1500 / spec.mass, 2, 86);
-  d.integrity = clamp(d.integrity - damage, 0, 100);
+  d.integrity = clamp(d.integrity - damage * spec.damageScale, 0, 100);
   d.charge = clamp(d.charge - damage * .4, 0, 100);
   if (force > 19 || d.integrity <= 0) {
     d.crash = 1.62;
@@ -242,10 +243,11 @@ static void dynamics(double dt, double steer, bool gas, bool brake, bool hand,
                              : 4.2;
   d.accel = d.flying
                 ? (d.boost ? 10 : -1.5)
-                : traction + (d.boost ? 23 : 0) - resist - (d.drift ? 4.6 : 0);
+                : traction + (d.boost ? spec.boostPower : 0) - resist - (d.drift ? 4.6 : 0);
   d.v = clamp(speed + d.accel * dt, 0, spec.top + 28);
-  d.charge = clamp(d.charge + dt * (d.boost   ? -26
-                                    : d.drift ? 17
+  d.charge = clamp(d.charge + dt * (d.boost   ? -spec.boostBurn
+                                    : d.drift ? spec.driftCharge
+                                    : brake && !d.flying && speed > 25 && spec.brakeCharge ? spec.brakeCharge
                                     : d.v > 0 ? .8
                                               : 0),
                    0, 100);
@@ -353,7 +355,7 @@ static void knockOut(Opponent &b, int index, const Contact &c) {
   b.contact = 2.85;
   d.v *= d.boost ? .985 : .935;
   d.rate *= .48;
-  d.charge = clamp(d.charge + 22, 0, 100);
+  d.charge = clamp(d.charge + spec.koCharge, 0, 100);
   d.coins += 100;
   d.takedowns++;
   d.victim = index;

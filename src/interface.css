@@ -1337,3 +1337,256 @@ body[data-mode='run'] #pause {
     transition: none !important;
   }
 }
+
+/* Nitro Coins and parts */
+#garageTools,
+#upgrade[hidden] {
+  display: none;
+}
+[data-panel='Garage'] #garageTools {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  gap: clamp(8px, 2vw, 25px);
+  margin-right: clamp(10px, 2vw, 30px);
+}
+.wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48em;
+  white-space: nowrap;
+  color: var(--lemon);
+  font:
+    800 clamp(12px, 1.6vw, 20px) / 1 Barlow,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.025em;
+}
+.wallet::before {
+  content: '';
+  width: 1.2em;
+  height: 1.2em;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--lemon), var(--gold));
+  box-shadow:
+    inset 0 0 0 0.105em var(--gold),
+    inset 0 0 0 0.17em var(--bronze),
+    0 2px var(--bronze);
+}
+#cash {
+  background: var(--button-bg);
+  padding: 0.58em 0.85em;
+  border-radius: var(--pill);
+  margin-left: 0.75em;
+}
+#upgrade {
+  font: var(--title);
+  font-size: clamp(16px, 2.15vw, 26px);
+  color: var(--acid);
+  border-color: #ffcb5c80;
+}
+#upgrade svg {
+  width: 1.2em;
+  stroke-width: 3;
+}
+.spec .perk {
+  letter-spacing: 0;
+  color: var(--paper);
+  font-size: clamp(11px, 1.35vw, 16px);
+  line-height: 1.15;
+}
+.perk b,
+.offer b,
+.hazard {
+  color: var(--acid);
+  margin-right: 0.4em;
+}
+#payday:not(:empty) {
+  margin: -0.5em auto 0.75em;
+  color: var(--acid);
+  font: var(--title);
+  letter-spacing: 0.03em;
+  font-size: clamp(16px, 2.25vw, 26px);
+}
+.shop {
+  display: grid;
+  gap: var(--gap);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.shop .funds {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  letter-spacing: 0.08em;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 0.2em 0.6em;
+}
+.shop .parts {
+  display: grid;
+  gap: 6px;
+}
+#pickList .parts button {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--md);
+  background: var(--button-bg);
+  font-style: normal;
+}
+#pickList .parts button[aria-pressed='true'] {
+  border-color: var(--acid);
+  background: #342e25;
+}
+#pickList .parts button:disabled {
+  opacity: 0.82;
+  filter: none;
+}
+.shop .parts b {
+  font: var(--title);
+  font-size: 20px;
+}
+.shop .parts small {
+  display: block;
+  color: #cad5e7;
+  font:
+    600 13px/1.25 Barlow,
+    sans-serif;
+  margin-top: 4px;
+}
+.shop .parts strong {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  font: var(--title);
+  font-size: 20px;
+  color: var(--lemon);
+}
+.shop .parts i {
+  display: inline-block;
+  width: 48px;
+  height: 7px;
+  margin-left: 10px;
+  transform: skewX(-15deg);
+  background:
+    repeating-linear-gradient(to right, transparent 0 14px, #071125 14px 16px),
+    linear-gradient(
+      to right,
+      var(--acid) calc(var(--level) * 100% / 3),
+      #3c4b5f 0
+    );
+}
+.shop .invoice {
+  text-align: center;
+  line-height: 1.3;
+  padding: 3px 7px;
+}
+#pickList #pay {
+  font: var(--title);
+  font-size: 22px;
+  justify-content: center;
+  width: 100%;
+  margin-top: 9px;
+  min-height: 48px;
+}
+.offer {
+  padding: 14px;
+  background: var(--button-bg);
+  border-radius: var(--md);
+  color: white;
+}
+.offer p {
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+@media (max-height: 430px) {
+  .shop {
+    gap: 5px;
+  }
+  .shop .parts {
+    gap: 3px;
+  }
+  #pickList .parts button {
+    min-height: 48px;
+    padding: 6px 10px;
+  }
+  .shop .parts small {
+    margin-top: 1px;
+  }
+  #pickList:has(.shop) {
+    padding: 4px 10px 9px;
+  }
+}
+@media (orientation: portrait) {
+  [data-panel='Garage'] #garageTools {
+    gap: 6px;
+    margin-right: 8px;
+  }
+  #upgrade.gameButton {
+    padding: 0 10px;
+  }
+  #upgrade svg {
+    display: none;
+  }
+  .brand #costars {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  #cash {
+    font-size: 10px;
+    padding: 0.55em;
+  }
+  #drawer #garageTools .wallet::before {
+    display: none;
+  }
+  #drawer #garageTools .wallet {
+    font-size: 11px;
+  }
+  #drawer #upgrade {
+    font-size: 14px;
+  }
+}
+#bank {
+  color: var(--lemon);
+  padding: 0.54em 0.83em;
+  background: var(--button-bg);
+  border-radius: var(--pill);
+}
+.shop .parts small {
+  letter-spacing: 0;
+}
+#pickList #pay .lock {
+  position: static;
+  background: none;
+}
+#pickList #pay .lock svg {
+  width: 18px;
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  .spec .perk {
+    width: min(52vw, 360px);
+    font-size: 10.5px;
+  }
+}
+@media (orientation: landscape) and (max-height: 330px) {
+  #drawer .spec h3 {
+    font-size: 29px;
+  }
+  #drawer .spec .meter {
+    margin: 3px 0;
+  }
+}
+@media (max-width: 380px) {
+  #bank {
+    padding: 0.45em;
+  }
+}
+
+#direction.brakeCue:not(:empty) {
+  background: #940d0dec;
+  border-color: #ffae53;
+  letter-spacing: 0.1em;
+}

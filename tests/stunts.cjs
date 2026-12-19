@@ -211,6 +211,11 @@ const http = require('node:http')
     const line = await draw()
     console.log('timing line', line)
     assert.equal(line.mode, 'celebrate')
+    const balance = () =>
+      page.evaluate(() => JSON.parse(localStorage.redline5).garage.coins)
+    const earned = await balance()
+    assert.ok(earned >= 200)
+    assert.match(await page.textContent('#payday'), /NITRO COINS/)
     assert.ok(
       Math.abs((await page.evaluate(() => drive.results.time)) - line.time) <
         1e-6,
@@ -238,6 +243,7 @@ const http = require('node:http')
     for (let i = 0; i < 14; i++) await draw(135)
     assert.equal(await page.getAttribute('body', 'data-mode'), 'finish')
     assert.equal(await page.evaluate(() => drive.results.time), line.time)
+    assert.equal(await balance(), earned)
     const stopped = await page.evaluate(() => drive.pose)
     assert.ok(
       !stopped.drift &&

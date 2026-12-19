@@ -1,3 +1,5 @@
+import { restoreGarage, specFor, showroom } from './garage.js'
+import { workshop, money } from './workshop.js'
 import { GameButton, glyph } from './game-button.js'
 import { picker, dismiss } from './picker.js'
 import { defaultRange } from './controls.js'
@@ -10,6 +12,7 @@ const defaults = {
   paint: models.map(() => null),
   auto: false,
   haptics: true,
+  fastDisplay: false,
   career: false,
   steering: 'Buttons',
   range: defaultRange,
@@ -63,6 +66,7 @@ try {
     for (const rec of Object.values(prefs.records)) delete rec.time
   }
 } catch {}
+restoreGarage(prefs)
 // Preserve the optional detailed panel. Existing plain routes gain markers.
 if (typeof prefs.mapDetails === 'boolean')
   prefs.mapDetails = prefs.mapDetails ? 'Detailed' : 'Racers'
@@ -141,6 +145,7 @@ export function menu(actions) {
   function refresh() {
     const lvl = levels[prefs.id],
       m = models[prefs.car]
+    $('cash').textContent = money(prefs.garage.coins)
     $('event').innerHTML =
       '<span></span>' +
       idLabel(prefs.id) +
@@ -153,7 +158,10 @@ export function menu(actions) {
     $('distance').textContent = lvl.km.toFixed(2) + ' KM'
     $('goal').textContent = lvl.goal.toUpperCase()
     $('routeName').textContent =
-      lvl.course.toUpperCase() + '   /   ' + lvl.sky.toUpperCase()
+      lvl.course.toUpperCase() +
+      '   /   ' +
+      lvl.sky.toUpperCase() +
+      (lvl.danger ? '   •   SHARP BENDS' : '')
     $('costars').textContent =
       '★ ' +
       Object.values(prefs.records).reduce(
@@ -212,10 +220,21 @@ export function menu(actions) {
     refresh()
     save()
   }
+  let preview = prefs.car
   function garage() {
+    if (body.dataset.panel !== 'Garage') preview = prefs.car
     open('Garage')
-    const m = models[prefs.car]
-    const selected = prefs.paint[prefs.car] ?? m.color
+    const m = specFor(preview, prefs.garage, levels[prefs.id])
+    const offer = showroom[m.voice],
+      owned = prefs.garage.cars[m.voice]
+    $('bank').textContent = money(prefs.garage.coins)
+    $('upgrade').hidden = !owned
+    $('upgrade').onclick = () =>
+      workshop($('upgrade'), prefs.garage, preview, () => {
+        save()
+        garage()
+      })
+    const selected = prefs.paint[preview] ?? m.color
     const palette = paints.slice()
     function closest(color) {
       const distance = (shade) =>
@@ -238,26 +257,36 @@ export function menu(actions) {
         closest(selected) === slot ? palette.length - 1 : closest(selected)
       ] = selected
     const stats = [
-      ['Top speed', Math.round(m.top * 3.6) + ' km/h', m.top / 108],
-      ['Acceleration', Math.round(m.drive * 5.2), m.drive * 0.052],
-      ['Grip', Math.round(m.grip * 81), m.grip * 0.81],
+      ['Top speed', Math.round(m.top * 3.6) + ' km/h', m.top / 112],
+      ['Acceleration', Math.round(m.drive * 5.2), m.drive / 22],
+      ['Grip', Math.round(m.grip * 81), m.grip / 1.52],
     ]
     content.innerHTML = `<div id="showroom" aria-label="Drag to rotate the car"></div>
-    <div class="spec"><small>${idLabel(prefs.car)} / ${idLabel(models.length - 1)} &nbsp; • &nbsp; ${m.type.toUpperCase()}</small>
+    <div class="spec"><small>${idLabel(preview)} / ${idLabel(models.length - 1)} &nbsp; • &nbsp; ${m.type.toUpperCase()} &nbsp; / &nbsp; ${m.cyl} CYL</small>
     <h3>${m.name.toUpperCase()}</h3>
-    <p>${m.cyl} CYL &nbsp; / &nbsp; ${m.mass} KG</p>
+    <p class="perk"><b>${offer.name.toUpperCase()}</b> ${offer.effect}</p>
     ${stats.map(([label, value, ratio]) => `<div class="meter"><span>${label}</span><i><b style="--ratio:${ratio}"></b></i><strong>${value}</strong></div>`).join('')}
     <div class="swatches" role="group" aria-label="Paint">${palette.map((c) => `<button aria-label="Paint #${c.toString(16)}" aria-pressed="${selected === c}" data-color="${c}" style="--paint:#${c.toString(16).padStart(6, '0')}">${glyph('check')}</button>`).join('')}</div>
-    </div><div class="choices"><button id="prevCar" aria-label="Previous car">${glyph('prev')}</button><button class="primary" id="chooseCar">DRIVE THIS CAR ${glyph('check')}</button><button id="nextCar" aria-label="Next car">${glyph('next')}</button></div>`
+    </div><div class="choices"><button id="prevCar" aria-label="Previous car">${glyph('prev')}</button><button class="primary" id="chooseCar">${owned ? 'DRIVE THIS CAR ' + glyph('check') : glyph('lock') + ' BUY · ' + money(offer.price)}</button><button id="nextCar" aria-label="Next car">${glyph('next')}</button></div>`
     mount()
     $('prevCar').onclick = () => switchCar(-1)
     $('nextCar').onclick = () => switchCar(1)
-    $('chooseCar').onclick = close
+    $('chooseCar').onclick = () => {
+      if (owned) {
+        prefs.car = preview
+        close()
+      } else
+        workshop($('chooseCar'), prefs.garage, preview, () => {
+          prefs.car = preview
+          save()
+          garage()
+        })
+    }
     const colors = content.querySelectorAll('[data-color]')
     colors.forEach(
       (b) =>
         (b.onclick = () => {
-          prefs.paint[prefs.car] = +b.dataset.color
+          prefs.paint[preview] = +b.dataset.color
           colors.forEach((c) => c.setAttribute('aria-pressed', b === c))
           save()
         }),
@@ -275,8 +304,7 @@ export function menu(actions) {
     }
   }
   function switchCar(delta) {
-    prefs.car = (prefs.car + models.length + delta) % models.length
-    save()
+    preview = (preview + models.length + delta) % models.length
     garage()
     motion($('race'), [
       {
@@ -308,7 +336,7 @@ export function menu(actions) {
        const n = done ? record.stars || 1 : 0
        return `<button data-level="${l.id}" data-sky="${l.sky}" aria-pressed="${selected}" class="${selected ? 'selected' : ''}" ${locked(l.id) ? 'disabled aria-label="Level ' + idLabel(l.id) + ' locked"' : ''}>
        <small><b>${idLabel(l.id)}</b><span class="stars"><i>${'★'.repeat(n)}</i>${'★'.repeat(3 - n)}</span></small>
-       <span class="courseLine">${trace(l)}</span><strong>${l.mode.toUpperCase()}</strong>
+       <span class="courseLine">${trace(l)}</span><strong>${l.danger ? '<span class="hazard" aria-label="Sharp bends">» </span>' : ''}${l.mode.toUpperCase()}</strong>
        <em>${l.course} · ${l.sky}</em>
        <span class="task">${l.goal}</span>
        <span class="courseFacts">${l.km.toFixed(2)} km <b aria-label="${Math.ceil(l.km * 2)} bottles for the third star">${glyph('bottle')} ${Math.ceil(l.km * 2)}</b></span>
@@ -436,6 +464,10 @@ export function menu(actions) {
           : '') +
         slider('sensitivity', 'Steering sensitivity', 50, 150) +
         slider('assist', 'Steering damping', 0, 100) +
+        choice('fastDisplay', 'High FPS · Auto / HD', [
+          [false, 'Standard · up to 60 FPS'],
+          [true, 'High refresh · up to 120 FPS'],
+        ]) +
         choice('map', 'Route map', [
           ['Left', 'Left'],
           ['Right', 'Right'],
@@ -582,8 +614,8 @@ export function menu(actions) {
         }),
     )
     $('defaults').onclick = () => {
-      const { records, paint, car, id } = prefs
-      Object.assign(prefs, fresh(), { records, paint, car, id })
+      const { records, paint, car, id, garage } = prefs
+      Object.assign(prefs, fresh(), { records, paint, car, id, garage })
       refresh()
       save()
       settings()
@@ -679,5 +711,5 @@ export function menu(actions) {
     true,
   )
   refresh()
-  return { refresh, close }
+  return { refresh, close, preview: () => preview }
 }

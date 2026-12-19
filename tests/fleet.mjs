@@ -17,6 +17,13 @@ for (const model of ['r6', 's8', 'vela', 'avant', 'rossa', 'iron', 'nova']) {
     assert.ok(x > 0 && x < 1 && y > 0 && y < 0.5 && Math.abs(z - plateZ) < 0.1)
   }
   assert.equal(wheels.length, 4)
+  assert.ok(
+    wheels.every(
+      (w) =>
+        Math.abs(w.translation[0]) > 0.78 && Math.abs(w.translation[0]) < 1,
+    ),
+  )
+  assert.ok(body.extras.bulb[2] < -2 && body.extras.bulb[1] > 0.4)
   for (const w of wheels) {
     assert.ok(
       manifest.meshes[w.mesh].primitives.some(

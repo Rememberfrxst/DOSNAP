@@ -83,6 +83,7 @@ uniform float time;
 uniform sampler2D grain;
 uniform sampler2D asphalt;
 uniform vec3 headlights;
+uniform vec3 chassis;
 uniform vec3 facing;
 float noise(vec2 p){return texture2D(grain,p/512.).r;}
 uniform vec3 sun;
@@ -244,6 +245,14 @@ void main(){
     vec3 lit=mix(vec3(1.29,1.11,.98),vec3(1.25,1.19,1.12),noon);
     c*=mix(mix(lit,vec3(.78,.82,.93),snow*.48),vec3(.64,.72,.87),max(mask,roof));
  }
+ // Twin tail lamps and the boost plume reflected in broken pools of light.
+ if(abs(ahead)<12. && across<3.) {
+    float fleck=(.22+.78*wet)*(.37+.63*grit);
+    float tail=smoothstep(1.8,2.8,-ahead)*(1.-smoothstep(2.8,8.+rain*3.,-ahead));
+    float core=1.-smoothstep(.03,.27+.11*abs(ahead),abs(across-.67+.13*(fine-.5)));
+    vec3 source=vec3(1.,.041,.006)*chassis.x+vec3(.035,.48,1.)*chassis.y;
+    c+=source*core*tail*chassis.z*fleck*(.73+night+rain);
+ }
  c*=1.-.49*smoothstep(9.25,10.65,x);
  gl_FragColor=vec4(mix(c,haze,smoothstep(65.,420.,dist)),1.);
 }`
@@ -290,6 +299,7 @@ export function world(scene, onSky) {
     offset: { value: light.offset },
     asphalt: { value: asphalt },
     headlights: { value: new T.Vector3() },
+    chassis: { value: new T.Vector3() },
     facing: { value: new T.Vector3() },
     time: { value: 0 },
     grain: { value: grain },
@@ -668,7 +678,7 @@ export function world(scene, onSky) {
                 point,
                 trackPos(s - 0.14, side * (11.08 + off), 1.92 + sign * 0.55),
                 0.21,
-                0xffd02b,
+                Math.abs(curve) > 0.0065 ? 0xff4921 : 0xffd02b,
                 luminous,
               )
           }
@@ -1093,6 +1103,11 @@ export function world(scene, onSky) {
   }
   return (cam, s, time, distance, car) => {
     uniforms.headlights.value.copy(trackPos(s, car.x))
+    uniforms.chassis.value.set(
+      car.braking || car.drift ? 1 : 0.18,
+      car.boost ? 1 : 0,
+      Math.max(0, 1 - (car.lift || 0) * 1.9),
+    )
     const yaw = heading(s) - car.yaw
     uniforms.facing.value.set(-sin(yaw), 0, -cos(yaw))
     if (drops) {

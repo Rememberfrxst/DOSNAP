@@ -4,6 +4,11 @@ export const profiles = {
   ECO: { pixels: 490000, fps: 30, distance: 380, scale: 1.35 },
   HD: { pixels: 1850000, fps: 60, distance: 640, scale: 2.6 },
 }
+// Request one draw per display callback on 90/120 Hz screens. Eco keeps
+// its battery limit. The simulation still runs independently of rendering.
+export function raceLimit(quality, highRefresh) {
+  return highRefresh && quality.fps === 60 ? 120 : quality.fps
+}
 export const phone = matchMedia('(pointer:coarse),(max-width:810px)')
 const reducedAuto = { ...profiles.AUTO, distance: profiles.ECO.distance }
 const desktop = { pixels: 2800000, fps: Infinity, distance: 640, scale: 1.65 }

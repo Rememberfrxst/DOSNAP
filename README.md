@@ -1,10 +1,12 @@
-# DOSNAP · Redline Coast 14.0
+# DOSNAP · Redline Coast 15.0
 
-An offline arcade racer with seven original Blender cars, four rivals in each of 100 events across 20 regions, touch and tilt steering, a live route map, 2,403 launch ramps, rival takedowns and collectible energy bottles.
+An offline arcade racer with seven original Blender cars, four rivals in each of 100 events across 20 regions, touch and tilt steering, a live route map, 2,398 launch ramps, rival takedowns and collectible energy bottles.
 
 [Download Android APK](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/downloads/Redline-Coast.apk) · [Download browser build](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/index.html) · [APK checksum](downloads/SHA256SUMS)
 
-[**Hear all seven cars in 22 seconds**](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/art/fleet-sounds.mp4) · [Compare the seven models before and after](art/fleet.jpg)
+[See all seven cars, abilities and prices](art/garage-guide.jpg) · [Upgrade screen](art/workshop.png)
+
+[Hear the 14.0 engine demo](https://github.com/Rememberfrxst/DOSNAP/raw/refs/heads/main/art/fleet-sounds.mp4) · [Compare the seven models before and after](art/fleet.jpg)
 
 The 14.0 demo uses controlled driving and custom camera angles. Each engine gets two seconds, followed by a drift at 00:14, a rival takedown at 00:16 and a ramp jump at 00:18.5. The stereo track replays the recorded race states through the game's mixer, without music.
 
@@ -16,11 +18,19 @@ The 14.0 demo uses controlled driving and custom camera angles. Each engine gets
 
 ## Start racing
 
-**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 13. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
+**Android** requires Android 8.0 or newer, an up-to-date Android System WebView, WebGL 2 and WebAssembly. Open the APK from Downloads to install or update. It uses the same package ID and test signing certificate as releases 1 through 14. This landscape app bundles the game offline, requests no permissions and is distributed outside Google Play. APK contents, signing and browser emulation were checked. Installation and performance on physical phones remain unverified.
 
 **Browser** users can open the downloaded HTML in a modern browser with WebGL 2, WebAssembly and hardware acceleration. If local HTML is restricted, run `python3 -m http.server 3000` in the project folder and visit `http://localhost:3000`.
 
-**Upgrading from 5.0 through 13.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. The previous 15° setting and the stock 24° setting from 4.0 move to 9° once. Other saved angles stay unchanged. You can set 15° again in Driving. The old plain map gains car markers. A saved detailed panel, side preference or hidden map stays as selected. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
+**Upgrading from 5.0 through 14.0** keeps your cleared levels, stars, times, car, paint, control layout and tilt calibration when updating the installed app in place. The previous 15° setting and the stock 24° setting from 4.0 move to 9° once. Other saved angles stay unchanged. You can set 15° again in Driving. The old plain map gains car markers. A saved detailed panel, side preference or hidden map stays as selected. Existing saves from versions 2 and 3 also migrate, with new times for the longer tracks. Progress stays on the device.
+
+## What's new in 15.0
+
+New splitters, spoilers, roof details and diffuser fins give the cars different profiles. Projector lights sit at the exported bulb positions. The road picks up brake lights and nitro, and highlights move across glass and paint.
+
+All 100 events have revised bends. Look for **Sharp Bends** on 47 events. These pay 40 extra Nitro Coins on a clear. Red roadside arrows mark especially tight turns. The brake cue considers your speed, the curve ahead, tyre grip and surface. Existing best times remain visible even if they were set on an earlier layout.
+
+Choose **Settings → Driving → High FPS → High refresh** on a compatible mobile display. Auto and HD then allow up to 120 frames per second, subject to the browser or WebView, screen refresh rate and GPU. Eco stays capped at 30. The default limit in Auto and HD is 60.
 
 ## Cars and sound in 14.0
 
@@ -133,21 +143,43 @@ At 5° from center, Direct mode sends 57% steering with the current defaults, up
 
 ![Garage](art/garage.png)
 
+### Earn and spend Nitro Coins
+
+Start with the Falken R6 and Nova R5. Finish the displayed objective in either Free Play or Career to earn **Nitro Coins (NC)**. Each clear pays 60 NC plus 6 for each whole kilometre, 40 on a Sharp Bends route and 5 per 50 race points up to 85. The first clear also pays 180 NC. Every newly earned star adds 35 NC. Replaying a cleared race still pays the repeatable portion. Failed or abandoned runs pay nothing.
+
+Tap the arrows to preview a car. **Buy** shows the total cost and the balance after purchase. **Buy & Equip** confirms it. Tap **Upgrade** on any owned car, select a part and confirm its next tier. The three tiers cost 200, 400 and 750 NC per part, separately for each car. The listed increases apply to the base specification for each tier.
+
+| Part | Benefit per tier |
+| --- | --- |
+| Engine | 2% more top speed and 4% more drive force |
+| Tyres | 3% more grip and 4% more braking |
+| Nitro | 6% less drain and 5 more starting charge |
+
+[View the workshop](art/workshop.png) · [View a race payout](art/payout.png)
+
+Purchases and progress are stored on the device. On the first upgrade from an older save, previously selected and painted cars remain owned and every previously cleared event earns a one-time 150 NC credit. Reset Settings preserves the balance and upgrades. Clearing app or site data removes the save.
+
 Swipe to inspect a car, use the arrows to switch models and tap a swatch to repaint. The seven cars have individual mass, grip, engine, gearing thresholds, braking and top speed settings. The Blender models have sculpted haunches, bumper vents, drilled brake discs, fixed calipers and detailed underbodies visible in a rollover. Paint and glass reflect a shared environment made from the current sky when the route loads.
 
-| Model | Style | Engine character |
-| --- | --- | --- |
-| Falken R6 | Sport coupé | Six cylinders |
-| Strata S8 | Sportback | Eight cylinders |
-| Vela XR | Mid-engine GT | Ten cylinders |
-| Voss RS | Performance estate | Five cylinders |
-| Rossa T6 | Open speedster | Six cylinders |
-| Iron V8 | Muscle fastback | Eight cylinders |
-| Nova R5 | Rally hatch | Five cylinders |
+| Model | Cost | Automatic ability |
+| --- | ---: | --- |
+| Falken R6 | Starter | Slide Charge gives 23 nitro per second during drifts, up from 17 |
+| Nova R5 | Starter | All Weather adds 15% grip in rain and on snow |
+| Strata S8 | 850 NC | Regen restores 7 nitro per second under braking above 90 km/h |
+| Voss RS | 1,100 NC | Reinforced cuts body damage by 30% |
+| Iron V8 | 1,450 NC | Knockout grants 18 extra nitro per takedown |
+| Rossa T6 | 1,850 NC | Long Burn lowers nitro drain by 20% |
+| Vela XR | 2,200 NC | Overdrive adds 20% to the thrust from nitro on the road |
 
 Web Audio mixes a separate recording for each car with three shared engine loops. Engine speed, throttle, gear changes and slow motion affect pitch, filtering and loudness. The recordings give each fictional engine a different tone. They are not exact simulations of the cylinder layouts in the table.
 
 All 32 samples ship offline. The mixer switches between tyres on snow and dry road noise. Nearby engines and scrapes pan left or right. In flight, rushing air replaces road contact. The descent speed affects the suspension and body sounds at touchdown. Nitro uses turbo spool and a short pressure release. Countdown and pickup cues still use generated tones.
+
+### Adding another car
+
+The game ships original designs. For a model you have permission to use, import its FBX and textures in Blender, or use OBJ with its matching MTL and textures. Verify scale, orientation, UVs and material slots. Separate all four wheels and put each pivot at the axle. Match the body and wheel names in `art/forge.py`. Export a GLB with the body extras for the headlamps, plate and exhaust positions. Bake or adapt any custom textures since the runtime substitutes its own materials by name.
+
+Register the new mesh and stats in the fleet, garage, audio and LOD lists. Rebuild the simplified meshes, run the car tests, then check the mobile budget and drive the car. Keep third-party source files out of a public repository unless their terms allow redistribution. Check separate rights for brand marks, the downloadable game and its advertising.
 
 ## Levels
 
@@ -190,7 +222,7 @@ Each region has five routes. Classic covers levels 1–50, from Bay Bridge at 2.
 
 The graphics button cycles mobile profiles. Resolution can drop dynamically to reduce GPU load. After two slow 1.25-second samples, Auto also cuts the scenery distance from 480 m to 380 m. Four healthy samples restore the longer view. Frame limits are targets.
 
-| Mode | Frame limit | Pixel budget |
+| Mode | Default frame limit | Pixel budget |
 | --- | ---: | ---: |
 | Auto | 60 fps | 1 MP |
 | Eco | 30 fps | 0.49 MP |
@@ -225,6 +257,7 @@ Use Node.js 20 or newer and install dependencies with `npm ci`. Run `npm run bui
 | `physics/controls.c` | C11 tilt and button response curves shared by calibration and racing |
 | `physics/steering.hpp` and `physics/drive.cpp` | C++17 steering, yaw response, vehicle dynamics and race simulation |
 | `physics/rivals.hpp` | C++17 passing decisions, traffic checks, corner speeds, braking and nitro |
+| `src/garage.js` and `src/workshop.js` | Wallet, garage ownership, performance packages and upgrade confirmations |
 | `src/impact.js` | Frame-rate independent slow motion after a takedown |
 | `physics/contact.c` | C11 vehicle contact solver |
 | `src/map-projection.js` and `src/route-map.js` | Route projection, marker spacing, visibility and canvas drawing |
@@ -243,7 +276,8 @@ The game draws cars with batched wheels and simplified distant models. Reusable 
 - `npm run district-test` checks WebGL rendering in four settings and migration from 4.0, including personal times, steering angles and stars.
 - The prebuilt street textures ship in `art/`. To regenerate them, install `@napi-rs/canvas@0.1.100` separately and run `node art/streets.cjs /path/to/photos` from the project root. The script lists the input files.
 - `node tests/benchmark.mjs /path/to/v4` compares the median time for 120,000 simulation steps on each version’s own first route. It does not measure graphics or phone FPS.
-- `npm run stunt-test` checks all 2,403 ramps, landing rewards, rival clearance and both map modes on all routes. A controlled WebGL run checks brake drift, takedown timing, the slow-motion switch, the map settings, the speedometer and timer layout, time at the line, drift and stop, flip, skip, reduced motion and next level.
+- `npm run garage-test` checks rewards, migration, duplicate purchase prevention, capped tiers, abilities and a touch purchase in the browser build.
+- `npm run stunt-test` checks all 2,398 ramps, landing rewards, rival clearance and both map modes on all routes. A controlled WebGL run checks brake drift, takedown timing, the slow-motion switch, the map settings, the speedometer and timer layout, time at the line, drift and stop, flip, skip, reduced motion and next level.
 - `npm run mobile-test` checks manual launch, bottle collection, boost, simultaneous touch, steering slides, a wreck, rotation, pause and graphics budgets.
 - `npm run interface-test` checks six landscape and four portrait sizes, manual and auto acceleration, swapped sides, button sizes from 78% to 120%, spacing, centered icons, background opacity, simultaneous holds, slides, cancellation, paint choices, stars, option sheets and silent taps with haptics.
 - `npm run tour-test` checks the garage, stage selection, controls, layout editing and persistence. Screenshots go to `test-output/`.

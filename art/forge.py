@@ -527,6 +527,46 @@ def make(kind,name):
     for u in [-.36,.343]:
         strip([(u+dx,front-back,canopy(front-back)[0]+v) for dx,back,v in [
               (-.327,.079,.002),(-.135,.089,.034),(.111,.101,.034),(.303,.103,.014)]],.009,'black')
+    # A shaped aero pack for each silhouette. Keep fins clear of the rear tyres.
+    for side in [-1,1]:
+        for off in ([.32,.44,.87] if low else [.32,.46]):
+            loft([[(side*(off+dx),y,z) for y,z in [
+                 (-1.85,.149),(-2.379,.221),(-2.388,.126),(-2.235,.096),(-1.85,.11)]]
+                for dx in [-.009,.009]],'carbon',False)
+        if kind in (0,2,4,5,6):
+            # An upturned splitter and bright lower rim.
+            for z,lipRadius,finish in [(.121,.043,'carbon'),(.12,.009,'paint')]:
+                a=.016 if finish=='paint' else 0
+                strip([(side*x,2.387+a-.075*x*x,z+dz) for x,dz in [
+                     (0,0),(.48,0),(.64,.008),(.83,.016),(.918,.049),(.933,.076)]],
+                     lipRadius,finish,6)
+        if kind==2:
+            box((side*1.043,-2.068,1.15),(.028,.342,.145),'paint',.012,(-.16,0,0))
+            strip([(side*1.05,-2.197,1.166),(side*1.05,-1.947,1.125)],.01,'carbon')
+        if kind in (1,3):
+            # Brushed roof rails for the long roof cars.
+            length=1.42 if kind==3 else 1.08
+            rail=[(side*.591,apex+.25-length*t/12,canopy(apex+.25-length*t/12)[0]-.02+.056*sin(pi*t/12)) for t in range(13)]
+            strip(rail,.015,'alloy')
+        if kind==6:
+            box((side*.612,-1.763,roof-.017),(.055,.299,.2),'carbon',.02,(-.29,0,0))
+        if kind in (0,5):
+            box((side*.566,-2.058,shoulder+.044),(.052,.19,.21),'carbon',.016,(-.35,0,0))
+    if kind in (0,5,6):
+        level=roof+.085 if kind==6 else shoulder+.138
+        back=-1.83 if kind==6 else -2.122
+        span=[.96,0,0,0,0,1.007,.846][kind]
+        loft([[(x*span,back+.127*x*x+y,level+.049*x*x+z) for y,z in [
+              (-.104,.041),(-.081,.054),(.108,.009),(.114,-.023),(.095,-.031),(-.098,.009)]]
+              for x in [-1,-.91,-.78,-.53,-.24,0,.24,.53,.78,.91,1]],'carbon')
+        for side in [-1,1]:
+            box((side*span,back+.127,level+.059),(.025,.234,.11),'paint',.012,(-.15,0,0))
+        box((0,back-.109,level+.033),(.462,.009,.017),'led',.003)
+    if kind==4:
+        # Paired roll fairings terminate in a low tail spoiler.
+        loft([[(x,-2.204+.118*x*x+y,shoulder+.054*x*x+z) for y,z in [
+               (-.071,.049),(.071,.01),(.066,-.047),(-.08,.011)]]
+              for x in [-.89,-.67,-.29,0,.29,.67,.89]],'carbon')
     body=join('body')
     for v in body.data.vertices:
         # Shape the nose as a unit, including the fascia, lamps and trim.
@@ -543,6 +583,11 @@ def make(kind,name):
     # Export transforms for the renderer so nitro follows the real pipe exits.
     body['outlets']=[value for x,a,c in pipes for value in (x,.287,-wrap(x,-2.427))]
     body['plateZ']=2.377
+    bulb=.711 if kind==5 else head+.146
+    bright=lamp+.016
+    bright-=[.009,.017,.112,.003,.089,0,.024][kind]*(bright-.139)
+    if low: bright-=.045*(bright-.159)
+    body['bulb']=[bulb,bright,-wrap(bulb,2.381)-[.033,.076,.113,.049,.065,.127,-.128][kind]]
 
     if kind==6:
         # Short rear overhang for the compact hatch.
